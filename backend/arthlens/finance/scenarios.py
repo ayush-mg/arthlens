@@ -316,7 +316,7 @@ def run_monte_carlo(
     summaries: dict[str, Any] = {}
     for metric, values in results.items():
         ordered = sorted(values)
-        def percentile(p: float) -> float:
+        def percentile(p: float, ordered: list[float] = ordered) -> float:
             position = (len(ordered) - 1) * p
             lower = int(position)
             upper = min(lower + 1, len(ordered) - 1)

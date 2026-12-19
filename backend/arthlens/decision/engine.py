@@ -179,6 +179,7 @@ class DecisionIntelligenceEngine:
             raise DecisionInputValidationError(missing_fields, [], [])
 
         enriched_inputs = self._enrich_financial_inputs(business_id, user_inputs)
+        financing_mode = str(enriched_inputs.get("financing_mode", "")).upper()
 
         contradictions: list[str] = []
         hard_violations: list[str] = []

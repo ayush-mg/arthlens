@@ -255,8 +255,6 @@ class BusinessService:
             result[product_id] = (expected_qty, cost)
         return result
 
-        return membership
-
     # ==========================================================================
     # 1. Multi-Business Workspaces (UC-01 to UC-08)
     # ==========================================================================
