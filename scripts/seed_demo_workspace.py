@@ -210,7 +210,7 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
     svc.create_expense(
         business_id=b_id,
         user_id=owner_id,
-        category=ExpenseCategory.RENT,
+        category=ExpenseCategory.OPERATING,
         amount=25000.00,
         record_date=today - timedelta(days=7),
         description="Monthly warehouse lease",
