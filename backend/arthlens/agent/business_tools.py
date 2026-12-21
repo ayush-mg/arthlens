@@ -252,10 +252,12 @@ class BusinessToolRegistry:
             self._tool_get_inventory_valuation,
         )
 
+        from backend.arthlens.decision.engine import DECISION_MODEL_REGISTRY
+
         # Tool 11: evaluate_decision_model
         self._register(
             "evaluate_decision_model",
-            "Evaluates one of 8 versioned decision models (e.g. MACHINE_OR_EQUIPMENT_PURCHASE, NEW_PRODUCT_ADDITION).",
+            f"Evaluates one of {len(DECISION_MODEL_REGISTRY)} versioned decision models (e.g. MACHINE_OR_EQUIPMENT_PURCHASE, NEW_PRODUCT_ADDITION).",
             {
                 "type": "object",
                 "properties": {

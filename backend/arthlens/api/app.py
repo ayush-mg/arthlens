@@ -42,8 +42,6 @@ from backend.arthlens.security.roles import Role
 from backend.arthlens.infra.business_repositories import PostgresBusinessRepository
 import uuid
 
-from backend.arthlens.security.tokens import decode_access_token
-
 
 class RateLimitingMiddleware(BaseHTTPMiddleware):
     """

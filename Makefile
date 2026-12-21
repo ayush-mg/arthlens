@@ -2,7 +2,7 @@
 
 help:
 	@echo "ArthLens One-Command Development Interface"
-	@echo "  make up            - Launch full stack via Docker Compose (db, migrate, seed, backend, worker, frontend)"
+	@echo "  make up            - Launch full stack via Docker Compose (db, migrate, seed, backend, frontend)"
 	@echo "  make down          - Terminate and remove Docker Compose containers"
 	@echo "  make build         - Build or rebuild Docker Compose service images"
 	@echo "  make migrate       - Run latest Alembic database migrations"
@@ -32,7 +32,7 @@ seed:
 test: test-backend
 
 test-backend:
-	pytest backend/tests backend/test
+	pytest backend/tests
 
 test-frontend:
 	cd frontend && npm run test
