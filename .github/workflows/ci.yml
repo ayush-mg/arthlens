@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   backend-ci:
-    name: Backend CI (Python 3.14 + PostGIS 16-3.4)
+    name: Backend CI (Python 3.12 + PostGIS 16-3.4)
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql+psycopg://arthlens_test:arthlens_test_password@localhost:5432/arthlens_test
@@ -38,10 +38,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.14 (Project Specification)
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.12'
           cache: 'pip'
           cache-dependency-path: backend/pyproject.toml
 
@@ -94,8 +94,9 @@ jobs:
 
       - name: "Lint and Typecheck Backend (Ruff + Mypy)"
         run: |
-          ruff check backend --select E9,F63,F7,F82,B023
-          mypy backend/arthlens/domain backend/arthlens/security --ignore-missing-imports
+          ruff check backend scripts --config backend/pyproject.toml
+          ruff format --check backend scripts --config backend/pyproject.toml
+          mypy backend/arthlens/domain backend/arthlens/security --config-file backend/pyproject.toml --follow-imports=silent
 
       - name: "Run Contract & RBAC Security Tests"
         env:
@@ -142,10 +143,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.14 for the API used by browser tests
+      - name: Set up Python 3.12 for the API used by browser tests
         uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.12'
           cache: 'pip'
           cache-dependency-path: backend/pyproject.toml
 
