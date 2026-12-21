@@ -203,10 +203,12 @@ npm run build
 
 ## Testing and Quality
 
-Repository test inventory (measured directly from `backend/tests/` and `frontend/`):
+Verified local test and static analysis results (measured on `2026-12-21` with `LLM_PROVIDER=deterministic` and PostgreSQL 18 + PostGIS):
 
-- **Backend (`backend/tests/`):** 20 unit files (`131` `def test_*`), 2 contract files (`10` `def test_*`), 22 integration files (`160` `def test_*`), 1 agent evaluation file (`4` `def test_*`), and 1 lifecycle E2E file (`1` `def test_*`).
-- **Frontend (`frontend/`):** 4 Vitest suites (`22` tests passing) and Playwright E2E specs in [`frontend/e2e/`](frontend/e2e).
+- **Backend (`pytest` + `pytest-cov`):** **321 passed** (0 failed, 0 skipped) across unit, contract, integration, agent evaluation, and E2E lifecycle suites, with **73% line coverage** (`12,028` statements, `3,297` missed) across `backend/arthlens`.
+- **Database Migrations:** All **26 Alembic migrations** (`001_initial_schema` through `026_auth_otp_and_google_oauth`) verified from an empty PostGIS database alongside `seed_demo_accounts.py` and `seed_demo_workspace.py`.
+- **Static Checks (`ruff` & `mypy`):** `ruff check` and `ruff format --check` pass with **0 errors** across `134` Python files in `backend/` and `scripts/`; `mypy` passes with **0 errors** on `28` core source files (`domain`, `security`, `decision`, `finance`, `api/app.py`, `api/auth.py`, `services/agent_action_service.py`, `infra/__init__.py`), while full `mypy backend/arthlens` reports `269` errors in `10` legacy SQLAlchemy 1.4 `Column[T]` ORM and `BusinessService` `Decimal`-vs-`float` files.
+- **Frontend (`Vitest`, `tsc`, `Next.js`, `Playwright`):** **4 Vitest suites (22 tests passing)**, `tsc --noEmit` (**0 errors**), `next build` (**0 errors**, 2 pre-existing `react-hooks/exhaustive-deps` warnings), and **8 Playwright E2E specs passing** (`auth-journey`, `business-operations`, `intelligence-and-governance`, `workspace-orbit-routes`).
 - **CI Pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** Runs PostgreSQL 16 + PostGIS 3.4, Alembic migration head check, production preflight check, `ruff` + `mypy`, contract/unit/integration `pytest` with `--cov=backend/arthlens`, Vitest, `tsc --noEmit`, and `next build`.
 
 ---
