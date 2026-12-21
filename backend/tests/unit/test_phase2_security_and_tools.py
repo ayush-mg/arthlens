@@ -63,6 +63,40 @@ def test_identify_data_gaps_handles_non_numeric_inputs():
     assert set(res["missing_inputs"]) == {"selling_price", "variable_cost"}
 
 
+import pytest
+
+
+@pytest.mark.parametrize(
+    "omitted_field",
+    [
+        "principal",
+        "interest_rate_pct",
+        "loan_tenure_years",
+        "expected_return",
+        "return_horizon_years",
+        "inflation_rate_pct",
+    ],
+)
+def test_evaluate_investment_and_loan_rejects_each_omitted_required_arg(omitted_field):
+    svc = MagicMock()
+    svc.verify_access.return_value = None
+    registry = BusinessToolRegistry(svc)
+    args = {
+        "business_id": str(uuid.uuid4()),
+        "user_id": str(uuid.uuid4()),
+        "principal": 10000,
+        "interest_rate_pct": 10,
+        "loan_tenure_years": 2,
+        "expected_return": 20000,
+        "return_horizon_years": 2,
+        "inflation_rate_pct": 5,
+    }
+    del args[omitted_field]
+    res = registry._tool_evaluate_investment_and_loan(args)
+    assert res["status"] == "MISSING_INPUTS"
+    assert omitted_field in res["missing_inputs"]
+
+
 def test_evaluate_investment_and_loan_requires_explicit_inputs():
     svc = MagicMock()
     svc.verify_access.return_value = None
