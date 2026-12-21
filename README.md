@@ -2,7 +2,6 @@
 
 Full-stack financial operations, double-entry ledger (Khata), and decision intelligence platform for small businesses.
 
-[![CI](https://github.com/ayush-mg/arthlens/actions/workflows/ci.yml/badge.svg)](https://github.com/ayush-mg/arthlens/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000)](https://arthlens-two.vercel.app)
 [![Stack](https://img.shields.io/badge/Stack-Next.js_14_%7C_FastAPI_%7C_PostgreSQL-009688)](#tech-stack)
 
