@@ -75,7 +75,7 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
         try:
             svc.add_member(
                 business_id=b_id,
-                actor_id=owner_id,
+                user_id=owner_id,
                 target_user_id=uuid.UUID(str(viewer["id"])),
                 role=BusinessRole.VIEWER,
             )
