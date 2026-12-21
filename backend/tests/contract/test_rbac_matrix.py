@@ -35,7 +35,10 @@ def _auth_cookie_for(user_id: str, email: str, role: Role) -> dict:
     })
 
     token, _ = create_access_token(user_id=user_id, email=email, roles=[role.value])
-    return {get_auth_cookie_name(): token}
+    return {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}
+
+
+_CSRF_HDR = {"X-CSRF-Token": "test-csrf"}
 
 
 @pytest.mark.contract
@@ -85,7 +88,7 @@ class TestRBACMatrix:
         entrepreneur_cookie = _auth_cookie_for("00000000-0000-0000-0000-000000000002", "e@arthlens.org", Role.ENTREPRENEUR)
 
         # POST /businesses
-        res_biz = api_client.post("/businesses", json={"name": "Katra Bakery", "industry": "Food & Beverage"}, cookies=entrepreneur_cookie)
+        res_biz = api_client.post("/businesses", json={"name": "Katra Bakery", "industry": "Food & Beverage"}, cookies=entrepreneur_cookie, headers=_CSRF_HDR)
         assert res_biz.status_code in [200, 201]
 
         res_biz_list = api_client.get("/businesses", cookies=entrepreneur_cookie)
@@ -123,6 +126,7 @@ class TestRBACMatrix:
             "/businesses",
             json={"name": "RBAC Workspace", "industry": "Services"},
             cookies=owner_cookie,
+            headers=_CSRF_HDR,
         )
         assert business_response.status_code == 201, business_response.text
         business_id = business_response.json()["id"]
@@ -131,12 +135,14 @@ class TestRBACMatrix:
             f"/businesses/{business_id}/members",
             json={"user_id": manager_id, "role": "MANAGER"},
             cookies=owner_cookie,
+            headers=_CSRF_HDR,
         )
         assert manager_membership.status_code == 201, manager_membership.text
         viewer_membership = api_client.post(
             f"/businesses/{business_id}/members",
             json={"user_id": viewer_id, "role": "VIEWER"},
             cookies=owner_cookie,
+            headers=_CSRF_HDR,
         )
         assert viewer_membership.status_code == 201, viewer_membership.text
 
@@ -149,12 +155,14 @@ class TestRBACMatrix:
             f"/businesses/{business_id}/customers",
             json={"name": "Manager-created customer"},
             cookies=manager_cookie,
+            headers=_CSRF_HDR,
         )
         assert manager_write.status_code == 201, manager_write.text
         viewer_write = api_client.post(
             f"/businesses/{business_id}/customers",
             json={"name": "Viewer write must be denied"},
             cookies=viewer_cookie,
+            headers=_CSRF_HDR,
         )
         assert viewer_write.status_code == 403
 
@@ -162,6 +170,7 @@ class TestRBACMatrix:
             f"/businesses/{business_id}/archive",
             json={"is_archived": True},
             cookies=manager_cookie,
+            headers=_CSRF_HDR,
         )
         assert manager_archive.status_code == 403
 
@@ -169,12 +178,14 @@ class TestRBACMatrix:
             f"/businesses/{business_id}/members/{viewer_id}",
             json={"role": "ACCOUNTANT"},
             cookies=manager_cookie,
+            headers=_CSRF_HDR,
         )
         assert manager_role_change.status_code == 403
         owner_role_change = api_client.patch(
             f"/businesses/{business_id}/members/{viewer_id}",
             json={"role": "ACCOUNTANT"},
             cookies=owner_cookie,
+            headers=_CSRF_HDR,
         )
         assert owner_role_change.status_code == 200, owner_role_change.text
         assert owner_role_change.json()["role"] == "ACCOUNTANT"
@@ -183,6 +194,7 @@ class TestRBACMatrix:
             f"/businesses/{business_id}/archive",
             json={"is_archived": True},
             cookies=owner_cookie,
+            headers=_CSRF_HDR,
         )
         assert owner_archive.status_code == 200, owner_archive.text
         assert owner_archive.json() == {
@@ -198,6 +210,7 @@ class TestRBACMatrix:
             f"/businesses/{business_id}/archive",
             json={"is_archived": False},
             cookies=owner_cookie,
+            headers=_CSRF_HDR,
         )
         assert owner_unarchive.status_code == 200, owner_unarchive.text
         assert owner_unarchive.json()["is_archived"] is False

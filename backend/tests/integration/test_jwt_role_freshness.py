@@ -51,7 +51,7 @@ class TestJWTRoleFreshness:
 
         # 2. Issue token with [ADMIN, ENTREPRENEUR] claims
         token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value, Role.ADMIN.value])
-        cookie = {get_auth_cookie_name(): token}
+        cookie = {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}
 
         # 3. Requesting admin endpoint initially succeeds (200 OK)
         res_admin_initial = api_client.get("/admin/users", cookies=cookie)
@@ -72,7 +72,7 @@ class TestJWTRoleFreshness:
         assert "forbidden" in res_admin_demoted.json()["detail"].lower()
 
         # 6. But entrepreneur endpoints still work for this user
-        res_biz = api_client.post("/businesses", json={"name": "Permitted Business", "industry": "Retail"}, cookies=cookie)
+        res_biz = api_client.post("/businesses", json={"name": "Permitted Business", "industry": "Retail"}, cookies=cookie, headers={"X-CSRF-Token": "test-csrf"})
         assert res_biz.status_code in [200, 201]
 
     def test_deleted_user_account_immediately_invalidates_token(self, api_client):
@@ -93,7 +93,7 @@ class TestJWTRoleFreshness:
         })
 
         token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
-        cookie = {get_auth_cookie_name(): token}
+        cookie = {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}
 
         # Verify access works
         res_before = api_client.get("/auth/ping", cookies=cookie)
@@ -106,6 +106,6 @@ class TestJWTRoleFreshness:
             conn.execute(text("DELETE FROM users WHERE id = :uid"), {"uid": user_id})
 
         # Subsequent call with same token must yield 401
-        res_after = api_client.post("/businesses", json={"name": "Post-Delete Business", "industry": "Retail"}, cookies=cookie)
+        res_after = api_client.post("/businesses", json={"name": "Post-Delete Business", "industry": "Retail"}, cookies=cookie, headers={"X-CSRF-Token": "test-csrf"})
         assert res_after.status_code == 401
         assert "no longer exists" in res_after.json()["detail"].lower()

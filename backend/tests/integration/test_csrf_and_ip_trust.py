@@ -35,7 +35,7 @@ def _auth(user_id: str, email: str, role: Role = Role.ENTREPRENEUR) -> tuple[dic
         "quota_counters": {"runs_today": 0},
     })
     token, _ = create_access_token(user_id=user_id, email=email, roles=[role.value])
-    return {get_auth_cookie_name(): token}, token
+    return {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}, token
 
 
 @pytest.mark.integration
@@ -48,7 +48,7 @@ class TestCSRFAndSecuritySafety:
         cookie, _ = _auth(user_id, f"csrf_victim_{user_id[:8]}@arthlens.org")
 
         # 1. Untrusted cross-site Origin blocked
-        headers = {"Origin": "https://malicious-attacker.com"}
+        headers = {"Origin": "https://malicious-attacker.com", "X-CSRF-Token": "test-csrf"}
         res = api_client.post(
             "/scenarios",
             json={"name": "Attacker Injected Scenario"},
@@ -59,7 +59,7 @@ class TestCSRFAndSecuritySafety:
         assert "untrusted origin" in res.json()["detail"].lower()
 
         # 2. Sec-Fetch-Site cross-site blocked
-        headers_sfs = {"Sec-Fetch-Site": "cross-site"}
+        headers_sfs = {"Sec-Fetch-Site": "cross-site", "X-CSRF-Token": "test-csrf"}
         res_sfs = api_client.post(
             "/scenarios",
             json={"name": "Attacker Injected Scenario"},
@@ -89,7 +89,7 @@ class TestCSRFAndSecuritySafety:
         user_id = str(uuid.uuid4())
         cookie, _ = _auth(user_id, f"trusted_origin_{user_id[:8]}@arthlens.org")
 
-        headers = {"Origin": "http://localhost:3000"}
+        headers = {"Origin": "http://localhost:3000", "X-CSRF-Token": "test-csrf"}
         res = api_client.post(
             "/businesses",
             json={"name": "Valid Localhost Business", "industry": "Retail"},

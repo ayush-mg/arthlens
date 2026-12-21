@@ -18,6 +18,7 @@ from datetime import date
 from decimal import Decimal
 import io
 import uuid
+from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,6 +50,7 @@ def client():
 
 
 def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
+    today = date.today()
     # -------------------------------------------------------------
     # Step 1: Create Business Workspace
     # -------------------------------------------------------------
@@ -69,7 +71,7 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
         json={
             "category": "CAPITAL_INJECTION",
             "amount": 350000.0,
-            "date": "2026-11-01",
+            "date": (today - timedelta(days=10)).isoformat(),
             "description": "Founder seed working capital",
             "payment_method": "BANK_TRANSFER",
         },
@@ -137,8 +139,8 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
     purchase_payload = {
         "supplier_id": s_id,
         "bill_number": "PO-2026-001",
-        "purchase_date": "2026-11-01",
-        "due_date": "2026-11-15",
+        "purchase_date": (today - timedelta(days=10)).isoformat(),
+        "due_date": (today + timedelta(days=5)).isoformat(),
         "items": [
             {
                 "product_id": p_id,
@@ -169,8 +171,8 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
     invoice_payload = {
         "customer_id": c_id,
         "invoice_number": "INV-2026-001",
-        "invoice_date": "2026-11-05",
-        "due_date": "2026-11-20",
+        "invoice_date": (today - timedelta(days=5)).isoformat(),
+        "due_date": (today + timedelta(days=10)).isoformat(),
         "items": [
             {
                 "product_id": p_id,
@@ -198,7 +200,7 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
     # Customer pays 50% partial payment
     r = client.post(
         f"/businesses/{b_id}/invoices/{invoice['id']}/payments",
-        json={"amount": 6300.0, "payment_date": "2026-11-06", "payment_method": "BANK_TRANSFER"},
+        json={"amount": 6300.0, "payment_date": (today - timedelta(days=4)).isoformat(), "payment_method": "BANK_TRANSFER"},
         headers=auth_headers,
     )
     assert r.status_code == 200
@@ -222,8 +224,8 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
             "title": "Monthly Revenue Target",
             "goal_type": "REVENUE",
             "target_value": 50000.0,
-            "start_date": "2026-11-01",
-            "target_date": "2026-11-30",
+            "start_date": (today - timedelta(days=10)).isoformat(),
+            "target_date": (today + timedelta(days=20)).isoformat(),
         },
         headers=auth_headers,
     )

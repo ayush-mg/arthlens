@@ -136,14 +136,14 @@ def test_csrf_blocks_untrusted_origins(api_client):
 
     token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
     cookie_name = get_auth_cookie_name()
-    cookies = {cookie_name: token}
+    cookies = {cookie_name: token, "arthlens_csrf": "test-csrf"}
 
     # Attacker site origin
     response = api_client.post(
         "/businesses",
         json={"name": "Attacker Business", "industry": "Retail"},
         cookies=cookies,
-        headers={"Origin": "https://evil-attacker.example.com"},
+        headers={"Origin": "https://evil-attacker.example.com", "X-CSRF-Token": "test-csrf"},
     )
     assert response.status_code == 403
     assert "Untrusted Origin" in response.text

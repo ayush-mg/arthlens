@@ -164,7 +164,7 @@ def send_email_otp(to_email: str, otp_code: str, purpose: str) -> Tuple[bool, st
         '<p style="color:#94a3b8">This code expires in 10 minutes and can be used once.</p></div>'
     )
 
-    if to_email.lower().endswith((".local", ".test", ".example")):
+    if to_email.lower().endswith((".local", ".test", ".example", "@example.com", "@example.org", "@example.net")):
         dev_message = f"[AUTH DEV OTP] {purpose} code for {to_email}: {otp_code} (expires in 10 minutes)"
         print(dev_message)
         logger.warning(dev_message)
@@ -283,7 +283,7 @@ def send_password_reset_email(
     </div>
     """
 
-    if to_email.lower().endswith((".local", ".test", ".example")):
+    if to_email.lower().endswith((".local", ".test", ".example", "@example.com", "@example.org", "@example.net")):
         dev_message = f"[AUTH DEV PASSWORD RESET] Recovery URL for {to_email}: {reset_url}"
         print(dev_message)
         logger.warning(dev_message)

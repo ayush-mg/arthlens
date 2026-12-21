@@ -201,8 +201,14 @@ def _new_otp_challenge(user_id: Optional[str], email: str, purpose: str) -> Dict
         "purpose": purpose,
         "expires_in_seconds": 600,
     }
-    if not is_production_environment() and (
-        is_dev_mode() or clean_email.endswith((".local", ".test", ".example"))
+    expose_dev_otp = os.environ.get("EXPOSE_DEV_OTP_ON_SCREEN", "").strip().lower() in {"1", "true", "yes"}
+    if (
+        not is_production_environment()
+        and delivery_method == "development-console"
+        and (
+            expose_dev_otp
+            or clean_email.endswith((".local", ".test", ".example", "@example.com", "@example.org", "@example.net"))
+        )
     ):
         payload["dev_otp_preview"] = code
     return payload

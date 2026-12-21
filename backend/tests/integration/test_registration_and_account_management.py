@@ -28,7 +28,10 @@ def client():
 
 def _cookie_for(user_id: str, email: str, roles: list[str]) -> dict[str, str]:
     token, _ = create_access_token(user_id=user_id, email=email, roles=roles)
-    return {get_auth_cookie_name(): token}
+    return {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}
+
+
+_CSRF_HDR = {"X-CSRF-Token": "test-csrf"}
 
 
 @pytest.mark.integration
@@ -292,7 +295,7 @@ def test_admin_role_management_and_cannot_demote_last_admin(client):
     admin_cookie = _cookie_for(admin_id, admin_email, [Role.ADMIN.value])
 
     # Admin promotes target to STEWARD
-    promo_res = client.post(f"/admin/users/{ent_id}/role", json={"role": "STEWARD"}, cookies=admin_cookie)
+    promo_res = client.post(f"/admin/users/{ent_id}/role", json={"role": "STEWARD"}, cookies=admin_cookie, headers=_CSRF_HDR)
     assert promo_res.status_code == 200
     assert promo_res.json()["roles"] == ["STEWARD"]
 
@@ -318,12 +321,12 @@ def test_admin_role_management_and_cannot_demote_last_admin(client):
     assert user_repo.count_active_admins() == 1
 
     # Attempt to demote the sole administrator -> 400 Bad Request
-    demote_res = client.post(f"/admin/users/{admin_id}/role", json={"role": "ENTREPRENEUR"}, cookies=admin_cookie)
+    demote_res = client.post(f"/admin/users/{admin_id}/role", json={"role": "ENTREPRENEUR"}, cookies=admin_cookie, headers=_CSRF_HDR)
     assert demote_res.status_code == 400
     assert "last active administrator" in demote_res.json()["detail"].lower()
 
     # Attempt to deactivate the sole administrator -> 400 Bad Request
-    deact_res = client.post(f"/admin/users/{admin_id}/deactivate", cookies=admin_cookie)
+    deact_res = client.post(f"/admin/users/{admin_id}/deactivate", cookies=admin_cookie, headers=_CSRF_HDR)
     assert deact_res.status_code == 400
     assert "last active administrator" in deact_res.json()["detail"].lower()
 
@@ -338,7 +341,7 @@ def test_business_crud_and_idor_protection(client):
         "password": "Password123!",
     })
     assert res_a.status_code == 201
-    cookie_a = {get_auth_cookie_name(): res_a.json()["access_token"]}
+    cookie_a = {get_auth_cookie_name(): res_a.json()["access_token"], "arthlens_csrf": "test-csrf"}
 
     # Register User B
     email_b = f"userb_{uuid.uuid4().hex[:8]}@example.com"
@@ -348,14 +351,14 @@ def test_business_crud_and_idor_protection(client):
         "password": "Password123!",
     }, headers=_csrf_headers(client))
     assert res_b.status_code == 201
-    cookie_b = {get_auth_cookie_name(): res_b.json()["access_token"]}
+    cookie_b = {get_auth_cookie_name(): res_b.json()["access_token"], "arthlens_csrf": "test-csrf"}
 
     # 1. User A creates a business
     client.cookies.clear()
     create_res = client.post("/businesses", json={
         "name": "User A Bakery",
         "industry": "Bakery",
-    }, cookies=cookie_a)
+    }, cookies=cookie_a, headers=_CSRF_HDR)
     assert create_res.status_code == 201
     business_id = create_res.json()["id"]
 
@@ -372,13 +375,13 @@ def test_business_crud_and_idor_protection(client):
 
     # 4. User B attempts to update User A's business -> 403
     client.cookies.clear()
-    put_b = client.put(f"/businesses/{business_id}", json={"name": "Hacked"}, cookies=cookie_b)
+    put_b = client.put(f"/businesses/{business_id}", json={"name": "Hacked"}, cookies=cookie_b, headers=_CSRF_HDR)
     assert put_b.status_code == 403
 
     # 5. User A updates their own business
     client.cookies.clear()
     put_a = client.put(f"/businesses/{business_id}", json={
         "name": "Updated Bakery",
-    }, cookies=cookie_a)
+    }, cookies=cookie_a, headers=_CSRF_HDR)
     assert put_a.status_code == 200
     assert put_a.json()["name"] == "Updated Bakery"
