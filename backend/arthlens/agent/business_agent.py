@@ -1806,6 +1806,9 @@ class BusinessAgent:
         if intent == "FINANCING_OR_INVESTMENT_EVALUATION":
             eval_step = next((s for s in steps if s.tool_name == "evaluate_investment_and_loan" and s.result), None)
             res = eval_step.result if eval_step else {}
+            if res.get("status") == "MISSING_INPUTS":
+                missing = ", ".join(res.get("missing_inputs", []))
+                return f"### Insufficient Information\nPlease provide explicit values for: **{missing}** before evaluating financing or investment viability."
 
             p_loan = float(res.get("principal", (params or {}).get("principal", (params or {}).get("loan_principal", 2000.0))))
             p_rate = float(res.get("interest_rate_pct", (params or {}).get("interest_rate_pct", (params or {}).get("loan_interest_rate_pct", 10.0))))

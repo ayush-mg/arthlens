@@ -8,7 +8,7 @@ Phase 5: Agentic Gemini AI Layer (Strict Dispatch, Zero-Hallucination Execution)
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Optional
 import uuid
 
@@ -699,7 +699,18 @@ class BusinessToolRegistry:
             "SUPPLIER_SWITCH_OR_CREDIT_TERMS": ["current_unit_price", "new_unit_price", "monthly_units"],
         }.get(model, ["cost", "revenue"])
 
-        missing = [k for k in required_keys if k not in known or known[k] is None or known[k] <= 0]
+        def _is_missing_or_non_positive(val: Any) -> bool:
+            if val is None or isinstance(val, bool):
+                return True
+            try:
+                parsed = Decimal(str(val))
+            except (InvalidOperation, ValueError, TypeError):
+                return True
+            if not parsed.is_finite():
+                return True
+            return parsed <= Decimal("0")
+
+        missing = [k for k in required_keys if k not in known or _is_missing_or_non_positive(known[k])]
         has_gaps = len(missing) > 0
         questions = [f"What is the expected {k.replace('_', ' ')}?" for k in missing]
 
@@ -841,6 +852,16 @@ class BusinessToolRegistry:
             return {"error": "Action service did not create a confirmation-gated proposal", "status": "ERROR"}
         return proposal
 
+    @staticmethod
+    def _parse_decimal_arg(val: Any) -> Optional[Decimal]:
+        if val is None or isinstance(val, bool):
+            return None
+        try:
+            parsed = Decimal(str(val))
+        except (InvalidOperation, ValueError, TypeError):
+            return None
+        return parsed if parsed.is_finite() else None
+
     def _tool_evaluate_investment_and_loan(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if not args.get("user_id"):
             return {"error": "Authentication required: user_id is mandatory", "status": "FAILED"}
@@ -848,49 +869,89 @@ class BusinessToolRegistry:
         u_id = uuid.UUID(str(args["user_id"]))
         self.business_service.verify_access(b_id, u_id)
 
-        principal = float(args.get("principal", args.get("loan_amount", args.get("loan_principal", 2000.0))))
-        interest_rate_pct = float(args.get("interest_rate_pct", args.get("loan_interest_rate_pct", 10.0)))
-        loan_tenure_years = float(args.get("loan_tenure_years", 1.0))
-        expected_return = float(args.get("expected_return", args.get("future_value", args.get("investment_return", 4000.0))))
-        return_horizon_years = float(args.get("return_horizon_years", args.get("investment_horizon_years", 4.0)))
-        inflation_rate_pct = float(args.get("inflation_rate_pct", 6.0))
+        raw_principal = args.get("principal", args.get("loan_amount", args.get("loan_principal")))
+        raw_interest = args.get("interest_rate_pct", args.get("loan_interest_rate_pct"))
+        raw_tenure = args.get("loan_tenure_years")
+        raw_return = args.get("expected_return", args.get("future_value", args.get("investment_return")))
+        raw_horizon = args.get("return_horizon_years", args.get("investment_horizon_years"))
+        raw_inflation = args.get("inflation_rate_pct")
+
+        principal = self._parse_decimal_arg(raw_principal)
+        interest_rate_pct = self._parse_decimal_arg(raw_interest)
+        loan_tenure_years = self._parse_decimal_arg(raw_tenure)
+        expected_return = self._parse_decimal_arg(raw_return)
+        return_horizon_years = self._parse_decimal_arg(raw_horizon)
+        inflation_rate_pct = self._parse_decimal_arg(raw_inflation)
+
+        missing_inputs: List[str] = []
+        if principal is None or principal <= Decimal("0"):
+            missing_inputs.append("principal")
+        if interest_rate_pct is None or interest_rate_pct < Decimal("0"):
+            missing_inputs.append("interest_rate_pct")
+        if loan_tenure_years is None or loan_tenure_years <= Decimal("0"):
+            missing_inputs.append("loan_tenure_years")
+        if expected_return is None or expected_return <= Decimal("0"):
+            missing_inputs.append("expected_return")
+        if return_horizon_years is None or return_horizon_years <= Decimal("0"):
+            missing_inputs.append("return_horizon_years")
+        if inflation_rate_pct is None or inflation_rate_pct < Decimal("0"):
+            missing_inputs.append("inflation_rate_pct")
+
+        if missing_inputs:
+            return {
+                "status": "MISSING_INPUTS",
+                "error": f"Explicit positive inputs required for: {', '.join(missing_inputs)}",
+                "missing_inputs": missing_inputs,
+            }
+
+        assert principal is not None and interest_rate_pct is not None and loan_tenure_years is not None
+        assert expected_return is not None and return_horizon_years is not None and inflation_rate_pct is not None
 
         cash_pos = self.business_service.get_cash_position(b_id, u_id)
-        workspace_liquid_cash = float(cash_pos.get("total_liquidity", 0.0))
+        workspace_liquid_cash = self._parse_decimal_arg(cash_pos.get("total_liquidity", 0)) or Decimal("0")
 
-        total_repayment = principal * ((1.0 + interest_rate_pct / 100.0) ** loan_tenure_years)
+        hundred = Decimal("100")
+        one = Decimal("1")
+        q2 = Decimal("0.01")
+
+        # Exact Decimal compounding when tenure/horizon are integers; Decimal power for fractional years
+        total_repayment = principal * ((one + interest_rate_pct / hundred) ** loan_tenure_years)
         interest_cost = total_repayment - principal
         nominal_net_profit = expected_return - total_repayment
-        annualized_cagr_pct = (((expected_return / max(principal, 0.0001)) ** (1.0 / max(return_horizon_years, 0.0001))) - 1.0) * 100.0 if principal > 0 else 0.0
-        inflation_adjusted_return = expected_return / ((1.0 + inflation_rate_pct / 100.0) ** return_horizon_years)
-        discounted_repayment = total_repayment / ((1.0 + inflation_rate_pct / 100.0) ** loan_tenure_years)
+        annualized_cagr_pct = (
+            (((expected_return / principal) ** (one / return_horizon_years)) - one) * hundred
+        )
+        inflation_adjusted_return = expected_return / ((one + inflation_rate_pct / hundred) ** return_horizon_years)
+        discounted_repayment = total_repayment / ((one + inflation_rate_pct / hundred) ** loan_tenure_years)
         real_npv = inflation_adjusted_return - discounted_repayment
         liquidity_coverage = bool(workspace_liquid_cash >= total_repayment)
 
-        is_feasible = (real_npv > 0) and (annualized_cagr_pct > max(interest_rate_pct, inflation_rate_pct))
+        is_feasible = (real_npv > Decimal("0")) and (
+            annualized_cagr_pct > max(interest_rate_pct, inflation_rate_pct)
+        )
         verdict = "PROCEED" if is_feasible else "DO NOT PROCEED"
 
         return {
-            "principal": round(principal, 2),
-            "interest_rate_pct": round(interest_rate_pct, 2),
-            "loan_tenure_years": round(loan_tenure_years, 2),
-            "expected_return": round(expected_return, 2),
-            "return_horizon_years": round(return_horizon_years, 2),
-            "inflation_rate_pct": round(inflation_rate_pct, 2),
-            "total_repayment": round(total_repayment, 2),
-            "interest_cost": round(interest_cost, 2),
-            "nominal_net_profit": round(nominal_net_profit, 2),
-            "annualized_cagr_pct": round(annualized_cagr_pct, 2),
-            "inflation_adjusted_return": round(inflation_adjusted_return, 2),
-            "discounted_repayment": round(discounted_repayment, 2),
-            "real_npv": round(real_npv, 2),
-            "workspace_liquid_cash": round(workspace_liquid_cash, 2),
+            "principal": float(principal.quantize(q2)),
+            "interest_rate_pct": float(interest_rate_pct.quantize(q2)),
+            "loan_tenure_years": float(loan_tenure_years.quantize(q2)),
+            "expected_return": float(expected_return.quantize(q2)),
+            "return_horizon_years": float(return_horizon_years.quantize(q2)),
+            "inflation_rate_pct": float(inflation_rate_pct.quantize(q2)),
+            "total_repayment": float(total_repayment.quantize(q2)),
+            "interest_cost": float(interest_cost.quantize(q2)),
+            "nominal_net_profit": float(nominal_net_profit.quantize(q2)),
+            "annualized_cagr_pct": float(annualized_cagr_pct.quantize(q2)),
+            "inflation_adjusted_return": float(inflation_adjusted_return.quantize(q2)),
+            "discounted_repayment": float(discounted_repayment.quantize(q2)),
+            "real_npv": float(real_npv.quantize(q2)),
+            "workspace_liquid_cash": float(workspace_liquid_cash.quantize(q2)),
             "liquidity_coverage": liquidity_coverage,
             "verdict": verdict,
-            "units": float(args.get("units", 0.0)),
-            "unit_cost": float(args.get("unit_cost", 0.0)),
-            "unit_price": float(args.get("unit_price", 0.0)),
-            "fixed_costs": float(args.get("fixed_costs", 0.0)),
-            "capex": float(args.get("capex", 0.0)),
+            "units": float((self._parse_decimal_arg(args.get("units")) or Decimal("0")).quantize(q2)),
+            "unit_cost": float((self._parse_decimal_arg(args.get("unit_cost")) or Decimal("0")).quantize(q2)),
+            "unit_price": float((self._parse_decimal_arg(args.get("unit_price")) or Decimal("0")).quantize(q2)),
+            "fixed_costs": float((self._parse_decimal_arg(args.get("fixed_costs")) or Decimal("0")).quantize(q2)),
+            "capex": float((self._parse_decimal_arg(args.get("capex")) or Decimal("0")).quantize(q2)),
             "status": "SUCCESS",
         }

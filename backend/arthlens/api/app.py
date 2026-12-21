@@ -88,6 +88,9 @@ class RateLimitingMiddleware(BaseHTTPMiddleware):
         if token:
             try:
                 claims = decode_access_token(token)
+                request.state._decoded_jwt_token = token
+                request.state._decoded_jwt_claims = claims
+                request.state._decoded_jwt_error = None
                 user_id = claims["sub"]
                 user_limit = get_rate_limit_per_minute_user()
                 allowed_u, _, reset_u = limiter.check_rate_limit(
@@ -101,8 +104,10 @@ class RateLimitingMiddleware(BaseHTTPMiddleware):
                         content={"detail": "User rate limit exceeded."},
                         headers={"Retry-After": str(reset_u)},
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                request.state._decoded_jwt_token = token
+                request.state._decoded_jwt_claims = None
+                request.state._decoded_jwt_error = exc
 
         return await call_next(request)
 
@@ -121,11 +126,11 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
             has_cookie = cookie_name in request.cookies
             has_bearer = bool(request.headers.get("Authorization", "").startswith("Bearer "))
 
-            # Enforce CSRF validation if request relies on cookie auth without Bearer
+            # Enforce CSRF validation if request relies on cookie auth without Bearer (fail closed)
             if has_cookie and not has_bearer:
                 csrf_cookie = request.cookies.get("arthlens_csrf")
                 csrf_header = request.headers.get("X-CSRF-Token")
-                if csrf_cookie and (not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header)):
+                if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
                     return JSONResponse(
                         status_code=status.HTTP_403_FORBIDDEN,
                         content={"detail": "CSRF token is missing or invalid."},
@@ -186,10 +191,18 @@ def _match_route(routes: Any, scope: dict) -> Tuple[Match, Any]:
     return best_match, matched_route
 
 
-def _check_auth_and_ownership(token: str, policy: EndpointPolicy, path: str) -> Any:
+def _check_auth_and_ownership(
+    token: str,
+    policy: EndpointPolicy,
+    path: str,
+    cached_claims: Any = None,
+    cached_error: Any = None,
+) -> Any:
     """Synchronous authentication and authorization verification running in threadpool."""
     try:
-        claims = decode_access_token(token)
+        if cached_error is not None:
+            raise cached_error
+        claims = cached_claims if cached_claims is not None else decode_access_token(token)
     except TokenExpiredError:
         return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -380,7 +393,17 @@ class DenyByDefaultMiddleware(BaseHTTPMiddleware):
                     content={"detail": "Authentication required. Missing session cookie or Bearer header."},
                 )
 
-            auth_error = await run_in_threadpool(_check_auth_and_ownership, token, policy, path)
+            cached_token = getattr(request.state, "_decoded_jwt_token", None)
+            cached_claims = getattr(request.state, "_decoded_jwt_claims", None) if cached_token == token else None
+            cached_error = getattr(request.state, "_decoded_jwt_error", None) if cached_token == token else None
+            auth_error = await run_in_threadpool(
+                _check_auth_and_ownership,
+                token,
+                policy,
+                path,
+                cached_claims,
+                cached_error,
+            )
             if auth_error is not None:
                 return auth_error
 

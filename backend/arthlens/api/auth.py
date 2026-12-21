@@ -64,10 +64,6 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 logger = logging.getLogger(__name__)
 
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$")
-
-# In-memory single-use reset token store: token -> {"user_id": str, "exp": datetime}
-_RESET_TOKENS: Dict[str, Dict[str, Any]] = {}
-_RESET_LOCK = threading.Lock()
 REFRESH_COOKIE_SUFFIX = "_refresh"
 CSRF_COOKIE_NAME = "arthlens_csrf"
 
@@ -205,7 +201,9 @@ def _new_otp_challenge(user_id: Optional[str], email: str, purpose: str) -> Dict
         "purpose": purpose,
         "expires_in_seconds": 600,
     }
-    if is_dev_mode() or clean_email.endswith((".local", ".test", ".example")):
+    if not is_production_environment() and (
+        is_dev_mode() or clean_email.endswith((".local", ".test", ".example"))
+    ):
         payload["dev_otp_preview"] = code
     return payload
 
@@ -578,15 +576,8 @@ def request_password_reset(request: Request, body: PasswordResetRequest) -> Dict
         exp = datetime.now(timezone.utc) + timedelta(minutes=15)
         token_hash = hashlib.sha256(reset_token.encode()).hexdigest()
 
-        # 1. Persist token hash in authoritative user repository
+        # 1. Persist single-use token hash in PostgreSQL user repository
         repo.set_password_reset_token(user["id"], token_hash, exp)
-
-        # 2. Maintain thread-safe in-memory cache
-        with _RESET_LOCK:
-            _RESET_TOKENS[reset_token] = {
-                "user_id": user["id"],
-                "exp": exp,
-            }
 
         # 3. Audit trail
         audit = get_audit_service()
@@ -617,13 +608,17 @@ def request_password_reset(request: Request, body: PasswordResetRequest) -> Dict
             send_password_reset_email(clean_email, reset_token, base_url=base_url)
         except Exception as exc:
             logger.error("Password recovery email dispatch failed for %s: %s", clean_email, exc)
-            if not is_dev_mode() and not clean_email.endswith((".local", ".test", ".example")):
+            if is_production_environment() or (
+                not is_dev_mode() and not clean_email.endswith((".local", ".test", ".example"))
+            ):
                 raise HTTPException(
                     status_code=503,
                     detail=f"Email delivery unavailable: {exc}"
                 ) from exc
 
-        if is_test_environment() or is_dev_mode() or clean_email.endswith((".local", ".test", ".example")):
+        if not is_production_environment() and (
+            is_test_environment() or is_dev_mode() or clean_email.endswith((".local", ".test", ".example"))
+        ):
             dev_token = reset_token
             dev_url = f"/reset-password?token={reset_token}"
 
@@ -656,27 +651,14 @@ def confirm_password_reset(body: PasswordResetConfirm) -> Dict[str, str]:
     pwd_hash = hash_password(body.new_password)
     repo = PostgresUserRepository()
 
-    # 1. Authoritative verification and consumption in repository
+    # Authoritative verification and consumption in PostgreSQL repository
     user_record = repo.verify_and_consume_password_reset(token_hash, pwd_hash)
-
-    # 2. In-memory fallback if not consumed via repository
-    if not user_record:
-        with _RESET_LOCK:
-            mem_record = _RESET_TOKENS.pop(clean_token, None)
-        if mem_record and mem_record["exp"] >= datetime.now(timezone.utc):
-            success = repo.update_password(mem_record["user_id"], pwd_hash)
-            if success:
-                user_record = {"id": mem_record["user_id"]}
 
     if not user_record:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Password reset token is invalid, expired, or already used.",
         )
-
-    # Invalidate in-memory tokens if present
-    with _RESET_LOCK:
-        _RESET_TOKENS.pop(clean_token, None)
 
     audit = get_audit_service()
     audit.record_event(
