@@ -866,7 +866,7 @@ class BusinessToolRegistry:
                 return True
             try:
                 parsed = Decimal(str(val))
-            except InvalidOperation, ValueError, TypeError:
+            except (InvalidOperation, ValueError, TypeError):
                 return True
             if not parsed.is_finite():
                 return True
@@ -950,7 +950,7 @@ class BusinessToolRegistry:
             ):
                 raise ValueError
             iterations, random_seed = int(iterations_decimal), int(seed_decimal)
-        except InvalidOperation, TypeError, ValueError, KeyError:
+        except (InvalidOperation, TypeError, ValueError, KeyError):
             return {"error": "iterations and random_seed must be integers", "status": "FAILED"}
         service = self.scenario_service
         if service is None:
@@ -1039,7 +1039,7 @@ class BusinessToolRegistry:
             return None
         try:
             parsed = Decimal(str(val))
-        except InvalidOperation, ValueError, TypeError:
+        except (InvalidOperation, ValueError, TypeError):
             return None
         return parsed if parsed.is_finite() else None
 

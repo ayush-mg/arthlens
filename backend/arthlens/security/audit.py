@@ -80,7 +80,7 @@ class AuditService:
             else:
                 try:
                     actor_uuid = uuid.UUID(str(actor))
-                except ValueError, AttributeError:
+                except (ValueError, AttributeError):
                     actor_uuid = None
 
         sanitized_payload = self._sanitize_payload(payload or {})

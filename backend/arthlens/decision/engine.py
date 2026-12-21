@@ -638,7 +638,7 @@ class DecisionIntelligenceEngine:
                     num_val = float(v)
                     if num_val > 0:
                         uncertainty_params[k] = {"std_dev_pct": 0.10, "distribution": "normal"}  # type: ignore[dict-item]
-                except TypeError, ValueError:
+                except (TypeError, ValueError):
                     pass
 
         for param in uncertainty_params:
@@ -787,7 +787,7 @@ class DecisionIntelligenceEngine:
             try:
                 n = float(val)
                 return n > 0
-            except TypeError, ValueError:
+            except (TypeError, ValueError):
                 return False
 
         vary_params = parameters_to_vary or [

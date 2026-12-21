@@ -259,7 +259,7 @@ class ProvenanceRegistry:
         try:
             number = Decimal(raw)
             return number if number.is_finite() else None
-        except InvalidOperation, ValueError:
+        except (InvalidOperation, ValueError):
             return None
 
     def _add(self, value: Any, source: str) -> None:

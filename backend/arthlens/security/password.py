@@ -58,7 +58,7 @@ def verify_password(plaintext: str, password_hash: str) -> bool:
         return False
     try:
         return _hasher.verify(password_hash, plaintext)
-    except VerifyMismatchError, InvalidHashError, VerificationError, Exception:
+    except (VerifyMismatchError, InvalidHashError, VerificationError, Exception):
         return False
 
 

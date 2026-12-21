@@ -444,7 +444,7 @@ class InventoryCostService:
                                     if movement.reference_id
                                     else None
                                 )
-                            except TypeError, ValueError, AttributeError:
+                            except (TypeError, ValueError, AttributeError):
                                 return_id = None
                             stored = return_costs_by_source.get(
                                 (return_id, movement.source_purchase_item_id)

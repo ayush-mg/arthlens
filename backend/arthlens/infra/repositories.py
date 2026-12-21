@@ -25,7 +25,7 @@ def _to_uuid(val: Union[str, uuid.UUID]) -> uuid.UUID:
         return val
     try:
         return uuid.UUID(str(val))
-    except ValueError, AttributeError:
+    except (ValueError, AttributeError):
         return uuid.uuid5(uuid.NAMESPACE_DNS, str(val))
 
 

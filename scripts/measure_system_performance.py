@@ -71,7 +71,7 @@ def measure_api_latencies(client: TestClient, iterations: int = 30) -> dict[str,
             if row:
                 token, _ = create_access_token(str(row[0]), str(row[1]), ["entrepreneur", "user"])
                 headers = {"Authorization": f"Bearer {token}"}
-    except SQLAlchemyError, RuntimeError:
+    except (SQLAlchemyError, RuntimeError):
         pass
 
     endpoints = [

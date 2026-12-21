@@ -108,14 +108,14 @@ def main() -> int:
     if not email:
         try:
             email = input("Administrator email: ").strip()
-        except KeyboardInterrupt, EOFError:
+        except (KeyboardInterrupt, EOFError):
             print("\nAborted.", file=sys.stderr)
             return 1
 
     if not password:
         try:
             password = getpass.getpass("Administrator password: ")
-        except KeyboardInterrupt, EOFError:
+        except (KeyboardInterrupt, EOFError):
             print("\nAborted.", file=sys.stderr)
             return 1
 
