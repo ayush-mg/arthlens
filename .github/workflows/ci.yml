@@ -92,15 +92,20 @@ jobs:
           AUTH_COOKIE_SAMESITE: lax
         run: python scripts/deployment_preflight.py
 
+      - name: "Lint and Typecheck Backend (Ruff + Mypy)"
+        run: |
+          ruff check backend --select E9,F63,F7,F82,B023
+          mypy backend/arthlens/domain backend/arthlens/security --ignore-missing-imports
+
       - name: "Run Contract & RBAC Security Tests"
         env:
           DATABASE_URL: postgresql+psycopg://arthlens_test:arthlens_test_password@localhost:5432/arthlens_test
         run: |
           pytest backend/tests/contract/ -v
 
-      - name: "Run Unit & Property-Based Invariant Tests"
+      - name: "Run Unit & Property-Based Invariant Tests with Coverage"
         run: |
-          pytest backend/tests/unit/ -v
+          pytest backend/tests/unit/ --cov=backend/arthlens --cov-report=term-missing -v
 
       - name: "Run PostgreSQL Multi-Tenant Integration Tests"
         env:

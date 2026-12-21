@@ -1,4 +1,4 @@
-.PHONY: help up down build migrate seed test test-backend test-frontend e2e lint clean
+.PHONY: help up down build migrate seed demo test test-backend test-frontend e2e lint clean
 
 help:
 	@echo "ArthLens One-Command Development Interface"
@@ -7,6 +7,7 @@ help:
 	@echo "  make build         - Build or rebuild Docker Compose service images"
 	@echo "  make migrate       - Run latest Alembic database migrations"
 	@echo "  make seed          - Seed demo and test user accounts"
+	@echo "  make demo          - Migrate, seed demo accounts + workspace, and start local stack"
 	@echo "  make test          - Run full backend test suite"
 	@echo "  make test-frontend - Run frontend unit and component tests"
 	@echo "  make e2e           - Run Playwright end-to-end integration tests"
@@ -28,6 +29,11 @@ migrate:
 
 seed:
 	python scripts/seed_demo_accounts.py
+	python scripts/seed_demo_workspace.py
+
+demo: migrate seed
+	uvicorn backend.arthlens.api.app:create_app --factory --host 127.0.0.1 --port 8000 &
+	cd frontend && npm run dev
 
 test: test-backend
 

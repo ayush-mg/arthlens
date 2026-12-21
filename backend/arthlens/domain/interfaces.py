@@ -22,6 +22,13 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Sequence, Union
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
+    ProviderQuery = Any
+    Dataset = Any
+    Allocation = Any
+    Scenario = Any
+    RunResult = Any
+    AgentRun = Any
+
 
 class DataProvider(ABC):
     """
