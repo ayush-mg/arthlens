@@ -17,6 +17,7 @@ Test Cases:
 """
 
 import uuid
+
 import pytest
 from starlette.testclient import TestClient
 
@@ -37,15 +38,22 @@ def entrepreneur_user():
     user_id = str(uuid.uuid4())
     email = f"entrepreneur_{user_id[:8]}@example.com"
     repo = PostgresUserRepository()
-    repo.save({
+    repo.save(
+        {
+            "id": user_id,
+            "email": email,
+            "password_hash": "dummy_security_hash",
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"is_active": True},
+        }
+    )
+    token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
+    return {
         "id": user_id,
         "email": email,
-        "password_hash": "dummy_security_hash",
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"is_active": True},
-    })
-    token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
-    return {"id": user_id, "email": email, "token": token, "headers": {"Authorization": f"Bearer {token}"}}
+        "token": token,
+        "headers": {"Authorization": f"Bearer {token}"},
+    }
 
 
 @pytest.fixture
@@ -53,15 +61,22 @@ def non_member_user():
     user_id = str(uuid.uuid4())
     email = f"nonmember_{user_id[:8]}@example.com"
     repo = PostgresUserRepository()
-    repo.save({
+    repo.save(
+        {
+            "id": user_id,
+            "email": email,
+            "password_hash": "dummy_security_hash",
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"is_active": True},
+        }
+    )
+    token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
+    return {
         "id": user_id,
         "email": email,
-        "password_hash": "dummy_security_hash",
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"is_active": True},
-    })
-    token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
-    return {"id": user_id, "email": email, "token": token, "headers": {"Authorization": f"Bearer {token}"}}
+        "token": token,
+        "headers": {"Authorization": f"Bearer {token}"},
+    }
 
 
 @pytest.fixture
@@ -128,11 +143,15 @@ def test_case_4_unauthenticated_protected_route_returns_401(client):
 # ------------------------------------------------------------------------------
 # Case 5: Authenticated but Unauthorized Route (Tenant Scoping)
 # ------------------------------------------------------------------------------
-def test_case_5_authenticated_unauthorized_route_returns_403(client, non_member_user, test_business):
+def test_case_5_authenticated_unauthorized_route_returns_403(
+    client, non_member_user, test_business
+):
     """An authenticated user who is not a member of the target business receives 403 Forbidden."""
     biz_id = test_business["id"]
     response = client.get(f"/businesses/{biz_id}", headers=non_member_user["headers"])
-    assert response.status_code == 403, f"Expected 403 for non-member tenant access, got {response.status_code}"
+    assert response.status_code == 403, (
+        f"Expected 403 for non-member tenant access, got {response.status_code}"
+    )
 
 
 # ------------------------------------------------------------------------------
@@ -245,7 +264,9 @@ def test_case_11_production_documentation_blocked(monkeypatch):
 
     for doc_path in ("/docs", "/openapi.json", "/redoc"):
         res = test_client.get(doc_path)
-        assert res.status_code == 404, f"Expected 404 for {doc_path} in production, got {res.status_code}"
+        assert res.status_code == 404, (
+            f"Expected 404 for {doc_path} in production, got {res.status_code}"
+        )
 
 
 # ------------------------------------------------------------------------------

@@ -65,17 +65,19 @@ def bootstrap_admin(email: str, password: str, full_name: str = "System Administ
         repo.activate_user(user_id)
         print(f"Existing user '{clean_email}' successfully promoted to primary ADMIN.")
     else:
-        user_id = repo.save({
-            "email": clean_email,
-            "password_hash": pwd_hash,
-            "roles": [Role.ADMIN.value],
-            "quota_counters": {
-                "full_name": full_name,
-                "is_active": True,
-                "runs_today": 0,
-                "cost_today": 0.0,
-            },
-        })
+        user_id = repo.save(
+            {
+                "email": clean_email,
+                "password_hash": pwd_hash,
+                "roles": [Role.ADMIN.value],
+                "quota_counters": {
+                    "full_name": full_name,
+                    "is_active": True,
+                    "runs_today": 0,
+                    "cost_today": 0.0,
+                },
+            }
+        )
         print(f"Administrator account '{clean_email}' successfully bootstrapped (ID: {user_id}).")
 
     audit = get_audit_service()
@@ -90,8 +92,12 @@ def bootstrap_admin(email: str, password: str, full_name: str = "System Administ
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bootstrap initial ArthLens administrator.")
-    parser.add_argument("--email", help="Administrator email (or set ADMIN_BOOTSTRAP_EMAIL env var)")
-    parser.add_argument("--password", help="Administrator password (or set ADMIN_BOOTSTRAP_PASSWORD env var)")
+    parser.add_argument(
+        "--email", help="Administrator email (or set ADMIN_BOOTSTRAP_EMAIL env var)"
+    )
+    parser.add_argument(
+        "--password", help="Administrator password (or set ADMIN_BOOTSTRAP_PASSWORD env var)"
+    )
     parser.add_argument("--name", default="System Administrator", help="Administrator full name")
 
     args = parser.parse_args()
@@ -102,14 +108,14 @@ def main() -> int:
     if not email:
         try:
             email = input("Administrator email: ").strip()
-        except (KeyboardInterrupt, EOFError):
+        except KeyboardInterrupt, EOFError:
             print("\nAborted.", file=sys.stderr)
             return 1
 
     if not password:
         try:
             password = getpass.getpass("Administrator password: ")
-        except (KeyboardInterrupt, EOFError):
+        except KeyboardInterrupt, EOFError:
             print("\nAborted.", file=sys.stderr)
             return 1
 
@@ -118,4 +124,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

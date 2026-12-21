@@ -50,7 +50,10 @@ class TestPasswordSecurity:
         """verify_password returns False when presented with a corrupt or invalid hash."""
         assert verify_password("Password123!", "invalid_hash_string") is False
         assert verify_password("Password123!", "") is False
-        assert verify_password("Password123!", "$argon2id$v=19$m=65536,t=3,p=4$corrupt$corrupt") is False
+        assert (
+            verify_password("Password123!", "$argon2id$v=19$m=65536,t=3,p=4$corrupt$corrupt")
+            is False
+        )
 
     def test_hash_produces_unique_salt_each_time(self):
         """Hashing the identical password multiple times produces distinct salted hashes."""

@@ -12,8 +12,8 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 
 from deployment.preflight import (
-    DeploymentPreflightError,
     EXPECTED_MIGRATION_HEAD,
+    DeploymentPreflightError,
     validate_production_environment,
     validate_production_values,
 )
@@ -34,9 +34,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     try:
-        script_directory = ScriptDirectory.from_config(
-            Config(str(args.alembic_config))
-        )
+        script_directory = ScriptDirectory.from_config(Config(str(args.alembic_config)))
         migration_heads = script_directory.get_heads()
         if migration_heads != [EXPECTED_MIGRATION_HEAD]:
             raise DeploymentPreflightError(

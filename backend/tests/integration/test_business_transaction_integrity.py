@@ -10,15 +10,15 @@ Validates:
 5. Idempotent payment handling and status transition invariants.
 """
 
+import uuid
 from datetime import date
 from decimal import Decimal
-import uuid
+
 import pytest
 from sqlalchemy import select, update
 
 from backend.arthlens.domain.business import (
     Business,
-    BusinessRole,
     Customer,
     InvoiceStatus,
     Money,
@@ -29,25 +29,17 @@ from backend.arthlens.domain.business import (
     PurchaseStatus,
     Supplier,
 )
-from backend.arthlens.services.business_service import (
-    BusinessNotFoundError,
-    BusinessService,
-    IdempotencyConflictError,
-    InsufficientInventoryError,
-    InvalidOperationError,
-)
+from backend.arthlens.finance.intelligence import FinancialIntelligenceEngine
 from backend.arthlens.infra.business_repositories import (
     PostgresBusinessRepository,
     PostgresCustomerRepository,
     PostgresInventoryRepository,
-    PostgresPaymentRepository,
     PostgresProductRepository,
     PostgresPurchaseRepository,
     PostgresPurchaseReturnRepository,
     PostgresSalesInvoiceRepository,
     PostgresSupplierRepository,
 )
-from backend.arthlens.infra.repositories import PostgresUserRepository
 from backend.arthlens.infra.database import get_session_factory
 from backend.arthlens.infra.models import (
     InventoryBalanceModel,
@@ -55,9 +47,16 @@ from backend.arthlens.infra.models import (
     InventoryMovementModel,
     PurchaseModel,
 )
-from backend.arthlens.finance.intelligence import FinancialIntelligenceEngine
+from backend.arthlens.infra.repositories import PostgresUserRepository
 from backend.arthlens.security.password import hash_password
 from backend.arthlens.security.roles import Role
+from backend.arthlens.services.business_service import (
+    BusinessNotFoundError,
+    BusinessService,
+    IdempotencyConflictError,
+    InsufficientInventoryError,
+    InvalidOperationError,
+)
 
 
 @pytest.fixture
@@ -70,12 +69,14 @@ def integrity_workspace():
     sup_repo = PostgresSupplierRepository()
     inv_repo = PostgresInventoryRepository()
 
-    owner_id = user_repo.save({
-        "email": f"integrity_{uuid.uuid4().hex[:8]}@arthlens.org",
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    owner_id = user_repo.save(
+        {
+            "email": f"integrity_{uuid.uuid4().hex[:8]}@arthlens.org",
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
 
     biz = Business(
         id=uuid.uuid4(),
@@ -191,12 +192,14 @@ class TestBusinessTransactionIntegrity:
                 invoice_number="INV-FAIL-01",
                 invoice_date=date.today(),
                 due_date=date.today(),
-                items=[{
-                    "product_id": str(w["prod_a"].id),
-                    "description": "Precision Gear Box",
-                    "quantity": 15.0,
-                    "unit_price": 500.0,
-                }],
+                items=[
+                    {
+                        "product_id": str(w["prod_a"].id),
+                        "description": "Precision Gear Box",
+                        "quantity": 15.0,
+                        "unit_price": 500.0,
+                    }
+                ],
             )
 
         assert "Insufficient stock" in str(exc_info.value)
@@ -265,12 +268,14 @@ class TestBusinessTransactionIntegrity:
             invoice_number="INV-PAY-01",
             invoice_date=date.today(),
             due_date=date.today(),
-            items=[{
-                "product_id": str(w["prod_a"].id),
-                "description": "Gear Box",
-                "quantity": 5.0,
-                "unit_price": 500.0,
-            }],
+            items=[
+                {
+                    "product_id": str(w["prod_a"].id),
+                    "description": "Gear Box",
+                    "quantity": 5.0,
+                    "unit_price": 500.0,
+                }
+            ],
         )
         assert inv.total_amount == Money.from_float(2500.0)
         assert inv.outstanding_balance == Money.from_float(2500.0)
@@ -336,13 +341,15 @@ class TestBusinessTransactionIntegrity:
             bill_number="BILL-TAT-101",
             purchase_date=date.today(),
             due_date=date.today(),
-            items=[{
-                "product_id": str(w["prod_a"].id),
-                "description": "Gear Raw Castings",
-                "quantity": 20.0,
-                "unit": "pcs",
-                "unit_price": 300.0,
-            }],
+            items=[
+                {
+                    "product_id": str(w["prod_a"].id),
+                    "description": "Gear Raw Castings",
+                    "quantity": 20.0,
+                    "unit": "pcs",
+                    "unit_price": 300.0,
+                }
+            ],
         )
         assert purch.total_amount == Money.from_float(6000.0)
         assert purch.status == PurchaseStatus.PENDING
@@ -378,13 +385,15 @@ class TestPurchaseReturnIntegrity:
             bill_number=f"RETURN-{uuid.uuid4().hex[:10]}",
             purchase_date=date.today(),
             due_date=date.today(),
-            items=[{
-                "product_id": str((product or w["prod_a"]).id),
-                "description": "Return test stock",
-                "quantity": quantity,
-                "unit": "pcs",
-                "unit_price": unit_price,
-            }],
+            items=[
+                {
+                    "product_id": str((product or w["prod_a"]).id),
+                    "description": "Return test stock",
+                    "quantity": quantity,
+                    "unit": "pcs",
+                    "unit_price": unit_price,
+                }
+            ],
             tax_amount=tax_amount,
             is_cash_purchase=is_cash,
             immediate_payment_method=PaymentMethod.BANK_TRANSFER if is_cash else None,
@@ -401,7 +410,9 @@ class TestPurchaseReturnIntegrity:
             **kwargs,
         )
 
-    def test_partial_returns_allocate_source_value_and_tax_and_are_idempotent(self, integrity_workspace):
+    def test_partial_returns_allocate_source_value_and_tax_and_are_idempotent(
+        self, integrity_workspace
+    ):
         w = integrity_workspace
         purchase = self._purchase(w)
         key = f"return-{uuid.uuid4().hex}"
@@ -413,7 +424,8 @@ class TestPurchaseReturnIntegrity:
         assert first["items"][0]["original_unit_price"] == 50.0
         assert first["inventory_cost_removed"] > 0
         return_movement = next(
-            movement for movement in w["inv_repo"].list_movements(w["business_id"], w["prod_a"].id)
+            movement
+            for movement in w["inv_repo"].list_movements(w["business_id"], w["prod_a"].id)
             if movement.reference_id == first["purchase_return_id"]
         )
         assert return_movement.cost_basis == Money.from_float(50)
@@ -424,10 +436,15 @@ class TestPurchaseReturnIntegrity:
         assert partially_returned_purchase.outstanding_balance == Money.from_float(163.5)
 
         # A retry returns the persisted result and does not deduct stock twice.
-        stock_after_first = w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand
+        stock_after_first = (
+            w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand
+        )
         replay = self._return(w, purchase, "1", idempotency_key=key)
         assert replay["purchase_return_id"] == first["purchase_return_id"]
-        assert w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand == stock_after_first
+        assert (
+            w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand
+            == stock_after_first
+        )
 
         with pytest.raises(IdempotencyConflictError, match="different purchase return"):
             self._return(w, purchase, "2", idempotency_key=key)
@@ -446,28 +463,44 @@ class TestPurchaseReturnIntegrity:
 
         history = PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id)
         assert len(history) == 2
-        assert sum((line.quantity for record in history for line in record.items), Decimal("0")) == Decimal("4")
-        assert sum((record.subtotal.amount for record in history), Decimal("0")) == Decimal("200.00")
-        assert sum((record.tax_amount.amount for record in history), Decimal("0")) == Decimal("18.00")
+        assert sum(
+            (line.quantity for record in history for line in record.items), Decimal("0")
+        ) == Decimal("4")
+        assert sum((record.subtotal.amount for record in history), Decimal("0")) == Decimal(
+            "200.00"
+        )
+        assert sum((record.tax_amount.amount for record in history), Decimal("0")) == Decimal(
+            "18.00"
+        )
 
     def test_request_requires_idempotency_and_forbids_client_pricing(self):
         from pydantic import ValidationError
+
         from backend.arthlens.api.business import PurchaseReturnItemRequest, PurchaseReturnRequest
 
         purchase_item_id = uuid.uuid4()
-        parsed = PurchaseReturnItemRequest.model_validate({
-            "purchase_item_id": str(purchase_item_id), "quantity": "0.1250",
-        })
+        parsed = PurchaseReturnItemRequest.model_validate(
+            {
+                "purchase_item_id": str(purchase_item_id),
+                "quantity": "0.1250",
+            }
+        )
         assert parsed.quantity == Decimal("0.1250")
         with pytest.raises(ValidationError):
-            PurchaseReturnItemRequest.model_validate({
-                "purchase_item_id": str(purchase_item_id), "quantity": "1", "unit_price": "0.01",
-            })
+            PurchaseReturnItemRequest.model_validate(
+                {
+                    "purchase_item_id": str(purchase_item_id),
+                    "quantity": "1",
+                    "unit_price": "0.01",
+                }
+            )
         with pytest.raises(ValidationError):
-            PurchaseReturnRequest.model_validate({
-                "purchase_id": str(uuid.uuid4()),
-                "items": [{"purchase_item_id": str(purchase_item_id), "quantity": "1"}],
-            })
+            PurchaseReturnRequest.model_validate(
+                {
+                    "purchase_id": str(uuid.uuid4()),
+                    "items": [{"purchase_item_id": str(purchase_item_id), "quantity": "1"}],
+                }
+            )
 
     def test_rejects_wrong_purchase_line_and_user_supplied_price(self, integrity_workspace):
         w = integrity_workspace
@@ -476,31 +509,52 @@ class TestPurchaseReturnIntegrity:
 
         with pytest.raises(InvalidOperationError, match="selected purchase"):
             w["service"].record_purchase_return(
-                w["business_id"], purchase.id, w["owner_id"],
-                [{"purchase_item_id": str(unrelated.items[0].id), "quantity": "1"}], date.today(),
+                w["business_id"],
+                purchase.id,
+                w["owner_id"],
+                [{"purchase_item_id": str(unrelated.items[0].id), "quantity": "1"}],
+                date.today(),
                 idempotency_key=f"return-{uuid.uuid4().hex}",
             )
         with pytest.raises(InvalidOperationError, match="only an original purchase_item_id"):
             w["service"].record_purchase_return(
-                w["business_id"], purchase.id, w["owner_id"],
-                [{"purchase_item_id": str(purchase.items[0].id), "quantity": "1", "unit_price": "0.01"}],
-                date.today(), idempotency_key=f"return-{uuid.uuid4().hex}",
+                w["business_id"],
+                purchase.id,
+                w["owner_id"],
+                [
+                    {
+                        "purchase_item_id": str(purchase.items[0].id),
+                        "quantity": "1",
+                        "unit_price": "0.01",
+                    }
+                ],
+                date.today(),
+                idempotency_key=f"return-{uuid.uuid4().hex}",
             )
         with pytest.raises(InvalidOperationError, match="exceeds the remaining quantity"):
             self._return(w, purchase, "5")
         with pytest.raises(InvalidOperationError, match="idempotency key is required"):
             self._return(w, purchase, "1", idempotency_key="")
 
-    def test_rejects_foreign_purchase_supplier_and_cross_business_purchase(self, integrity_workspace):
+    def test_rejects_foreign_purchase_supplier_and_cross_business_purchase(
+        self, integrity_workspace
+    ):
         w = integrity_workspace
         purchase = self._purchase(w)
         foreign_business = Business(
-            id=uuid.uuid4(), owner_id=w["owner_id"], name="Second tenant",
-            industry="Retail", address="Pune", financial_year_start="04-01", currency="INR",
+            id=uuid.uuid4(),
+            owner_id=w["owner_id"],
+            name="Second tenant",
+            industry="Retail",
+            address="Pune",
+            financial_year_start="04-01",
+            currency="INR",
         )
         w["biz_repo"].create(foreign_business)
         foreign_supplier = Supplier(
-            id=uuid.uuid4(), business_id=foreign_business.id, name="Foreign Supplier",
+            id=uuid.uuid4(),
+            business_id=foreign_business.id,
+            name="Foreign Supplier",
         )
         w["sup_repo"].create(foreign_supplier)
         with get_session_factory()() as session:
@@ -513,8 +567,11 @@ class TestPurchaseReturnIntegrity:
 
         with pytest.raises(BusinessNotFoundError, match="not found for this business"):
             w["service"].record_purchase_return(
-                foreign_business.id, purchase.id, w["owner_id"],
-                [{"purchase_item_id": str(purchase.items[0].id), "quantity": "1"}], date.today(),
+                foreign_business.id,
+                purchase.id,
+                w["owner_id"],
+                [{"purchase_item_id": str(purchase.items[0].id), "quantity": "1"}],
+                date.today(),
                 idempotency_key=f"return-{uuid.uuid4().hex}",
             )
         with pytest.raises(InvalidOperationError, match="supplier is invalid"):
@@ -534,7 +591,8 @@ class TestPurchaseReturnIntegrity:
         assert refreshed_purchase.outstanding_balance == Money.zero()
 
         receipts = [
-            payment for payment in w["service"].payment_repo.list_by_business(w["business_id"])
+            payment
+            for payment in w["service"].payment_repo.list_by_business(w["business_id"])
             if payment.reference_type == "PURCHASE_RETURN"
             and str(payment.reference_id) == result["purchase_return_id"]
         ]
@@ -543,8 +601,10 @@ class TestPurchaseReturnIntegrity:
         assert receipts[0].amount == Money.from_float(105.0)
 
         entry = next(
-            entry for entry in w["service"].journal_repo.list_by_business(w["business_id"])
-            if entry.reference_type == "PURCHASE_RETURN" and str(entry.reference_id) == result["purchase_return_id"]
+            entry
+            for entry in w["service"].journal_repo.list_by_business(w["business_id"])
+            if entry.reference_type == "PURCHASE_RETURN"
+            and str(entry.reference_id) == result["purchase_return_id"]
         )
         assert sum((line.debit.amount for line in entry.lines), Decimal("0")) == sum(
             (line.credit.amount for line in entry.lines), Decimal("0")
@@ -558,10 +618,17 @@ class TestPurchaseReturnIntegrity:
         with pytest.raises(InvalidOperationError, match="cannot exceed the amount currently paid"):
             self._return(w, purchase, "1", refund_method=PaymentMethod.CASH)
 
-        assert w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand == stock_before
-        assert PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id) == []
+        assert (
+            w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand
+            == stock_before
+        )
+        assert (
+            PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id) == []
+        )
 
-    def test_return_after_full_payment_posts_supplier_debit_note_receivable(self, integrity_workspace):
+    def test_return_after_full_payment_posts_supplier_debit_note_receivable(
+        self, integrity_workspace
+    ):
         w = integrity_workspace
         purchase = self._purchase(w, quantity=2, unit_price=100, tax_amount=10, is_cash=True)
         result = self._return(w, purchase, "1")
@@ -570,8 +637,10 @@ class TestPurchaseReturnIntegrity:
         assert refreshed_purchase.outstanding_balance == Money.zero()
         assert w["sup_repo"].get_by_id(w["supplier"].id).current_balance == Money.from_float(-105)
         entry = next(
-            entry for entry in w["service"].journal_repo.list_by_business(w["business_id"])
-            if entry.reference_type == "PURCHASE_RETURN" and str(entry.reference_id) == result["purchase_return_id"]
+            entry
+            for entry in w["service"].journal_repo.list_by_business(w["business_id"])
+            if entry.reference_type == "PURCHASE_RETURN"
+            and str(entry.reference_id) == result["purchase_return_id"]
         )
         debit_note = [line for line in entry.lines if line.account_code == "1160"]
         assert sum((line.debit.amount for line in debit_note), Decimal("0")) == Decimal("105.00")
@@ -583,18 +652,30 @@ class TestPurchaseReturnIntegrity:
         w = integrity_workspace
         purchase = self._purchase(w, quantity=2, unit_price=40, tax_amount=0)
         w["service"].create_sales_invoice(
-            business_id=w["business_id"], user_id=w["owner_id"], customer_id=w["customer"].id,
-            invoice_number=f"SELL-{uuid.uuid4().hex[:10]}", invoice_date=date.today(), due_date=date.today(),
-            items=[{
-                "product_id": str(w["prod_a"].id), "description": "Sell all test stock",
-                "quantity": 12, "unit_price": 500,
-            }],
+            business_id=w["business_id"],
+            user_id=w["owner_id"],
+            customer_id=w["customer"].id,
+            invoice_number=f"SELL-{uuid.uuid4().hex[:10]}",
+            invoice_date=date.today(),
+            due_date=date.today(),
+            items=[
+                {
+                    "product_id": str(w["prod_a"].id),
+                    "description": "Sell all test stock",
+                    "quantity": 12,
+                    "unit_price": 500,
+                }
+            ],
         )
         with pytest.raises(InsufficientInventoryError):
             self._return(w, purchase, "1")
-        assert PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id) == []
+        assert (
+            PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id) == []
+        )
 
-    def test_journal_failure_rolls_back_return_stock_supplier_and_history(self, integrity_workspace, monkeypatch):
+    def test_journal_failure_rolls_back_return_stock_supplier_and_history(
+        self, integrity_workspace, monkeypatch
+    ):
         w = integrity_workspace
         purchase = self._purchase(w)
         before_stock = w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand
@@ -608,10 +689,17 @@ class TestPurchaseReturnIntegrity:
         with pytest.raises(RuntimeError, match="simulated journal failure"):
             self._return(w, purchase, "1")
 
-        assert w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand == before_stock
+        assert (
+            w["inv_repo"].get_balance(w["business_id"], w["prod_a"].id).quantity_on_hand
+            == before_stock
+        )
         assert w["sup_repo"].get_by_id(w["supplier"].id).current_balance == before_supplier
-        assert len(w["inv_repo"].list_movements(w["business_id"], w["prod_a"].id)) == before_movements
-        assert PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id) == []
+        assert (
+            len(w["inv_repo"].list_movements(w["business_id"], w["prod_a"].id)) == before_movements
+        )
+        assert (
+            PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id) == []
+        )
 
     def test_concurrent_returns_cannot_exceed_purchased_quantity(self, integrity_workspace):
         from concurrent.futures import ThreadPoolExecutor
@@ -630,25 +718,39 @@ class TestPurchaseReturnIntegrity:
         assert sum(not isinstance(result, Exception) for result in results) == 1
         assert sum(isinstance(result, InvalidOperationError) for result in results) == 1
         history = PostgresPurchaseReturnRepository().list_by_purchase(w["business_id"], purchase.id)
-        assert sum((line.quantity for record in history for line in record.items), Decimal("0")) == Decimal("3")
+        assert sum(
+            (line.quantity for record in history for line in record.items), Decimal("0")
+        ) == Decimal("3")
 
 
 @pytest.mark.integration
 class TestInventoryCostReconciliation:
-    def test_chronological_replay_uses_captured_source_and_restores_completeness(self, integrity_workspace):
+    def test_chronological_replay_uses_captured_source_and_restores_completeness(
+        self, integrity_workspace
+    ):
         w = integrity_workspace
         service = w["service"]
         invoice = service.create_sales_invoice(
-            business_id=w["business_id"], user_id=w["owner_id"], customer_id=w["customer"].id,
-            invoice_number=f"COST-{uuid.uuid4().hex[:10]}", invoice_date=date.today(), due_date=date.today(),
-            items=[{
-                "product_id": str(w["prod_a"].id), "description": "Cost replay sale",
-                "quantity": 2, "unit_price": 500,
-            }],
+            business_id=w["business_id"],
+            user_id=w["owner_id"],
+            customer_id=w["customer"].id,
+            invoice_number=f"COST-{uuid.uuid4().hex[:10]}",
+            invoice_date=date.today(),
+            due_date=date.today(),
+            items=[
+                {
+                    "product_id": str(w["prod_a"].id),
+                    "description": "Cost replay sale",
+                    "quantity": 2,
+                    "unit_price": 500,
+                }
+            ],
         )
         sale_movement = next(
-            movement for movement in w["inv_repo"].list_movements(w["business_id"], w["prod_a"].id)
-            if movement.reference_id == str(invoice.id) and movement.movement_type == MovementType.SALE
+            movement
+            for movement in w["inv_repo"].list_movements(w["business_id"], w["prod_a"].id)
+            if movement.reference_id == str(invoice.id)
+            and movement.movement_type == MovementType.SALE
         )
         with get_session_factory()() as session:
             with session.begin():
@@ -664,17 +766,24 @@ class TestInventoryCostReconciliation:
         assert preview["movements"][0]["classification"] == "UNKNOWN"
 
         result = service.reconcile_historical_inventory_costs(
-            w["business_id"], w["owner_id"], "CHRONOLOGICAL_REPLAY",
+            w["business_id"],
+            w["owner_id"],
+            "CHRONOLOGICAL_REPLAY",
         )
         assert result["status"] == "COMPLETED"
         assert result["resolved_movement_count"] == 1
         with get_session_factory()() as session:
             movement = session.get(InventoryMovementModel, sale_movement.id)
-            events = session.execute(
-                select(InventoryCostReconciliationEventModel).where(
-                    InventoryCostReconciliationEventModel.reconciliation_id == uuid.UUID(result["reconciliation_id"])
+            events = (
+                session.execute(
+                    select(InventoryCostReconciliationEventModel).where(
+                        InventoryCostReconciliationEventModel.reconciliation_id
+                        == uuid.UUID(result["reconciliation_id"])
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
         assert movement.cost_basis == Decimal("300.00")
         assert movement.cost_reconciliation_status == "VERIFIED"
         assert len(events) == 1
@@ -690,28 +799,47 @@ class TestInventoryCostReconciliation:
         assert pnl.inventory_cost_completeness_percent == Decimal("100.00")
         assert pnl.to_dict()["data_quality"]["inventory_cost_completeness_percent"] == "100.00"
 
-    def test_manual_attestation_updates_balance_and_posts_audited_adjustment(self, integrity_workspace):
+    def test_manual_attestation_updates_balance_and_posts_audited_adjustment(
+        self, integrity_workspace
+    ):
         w = integrity_workspace
         service = w["service"]
         product = service.create_product(
-            business_id=w["business_id"], user_id=w["owner_id"], sku=f"UNK-{uuid.uuid4().hex[:6]}",
-            name="Unknown opening cost", category="Test", unit="pcs",
-            purchase_price=0, selling_price=10, initial_stock=0,
+            business_id=w["business_id"],
+            user_id=w["owner_id"],
+            sku=f"UNK-{uuid.uuid4().hex[:6]}",
+            name="Unknown opening cost",
+            category="Test",
+            unit="pcs",
+            purchase_price=0,
+            selling_price=10,
+            initial_stock=0,
         )
         service.adjust_inventory(
-            business_id=w["business_id"], product_id=product.id, user_id=w["owner_id"],
-            movement_type=MovementType.OPENING, quantity=2, unit_price=0, reason="Unpriced opening stock",
+            business_id=w["business_id"],
+            product_id=product.id,
+            user_id=w["owner_id"],
+            movement_type=MovementType.OPENING,
+            quantity=2,
+            unit_price=0,
+            reason="Unpriced opening stock",
         )
         movement = next(
-            row for row in w["inv_repo"].list_movements(w["business_id"], product.id)
+            row
+            for row in w["inv_repo"].list_movements(w["business_id"], product.id)
             if row.movement_type == MovementType.OPENING
         )
         result = service.reconcile_historical_inventory_costs(
-            w["business_id"], w["owner_id"], "MANUAL_ATTESTATION",
-            overrides=[{
-                "movement_id": str(movement.id), "unit_cost": "25.00",
-                "note": "Verified supplier invoice for opening stock",
-            }],
+            w["business_id"],
+            w["owner_id"],
+            "MANUAL_ATTESTATION",
+            overrides=[
+                {
+                    "movement_id": str(movement.id),
+                    "unit_cost": "25.00",
+                    "note": "Verified supplier invoice for opening stock",
+                }
+            ],
         )
         assert result["status"] == "COMPLETED"
         assert result["resolved_movement_count"] == 1
@@ -723,7 +851,8 @@ class TestInventoryCostReconciliation:
         with get_session_factory()() as session:
             event = session.execute(
                 select(InventoryCostReconciliationEventModel).where(
-                    InventoryCostReconciliationEventModel.reconciliation_id == uuid.UUID(result["reconciliation_id"]),
+                    InventoryCostReconciliationEventModel.reconciliation_id
+                    == uuid.UUID(result["reconciliation_id"]),
                     InventoryCostReconciliationEventModel.movement_id == movement.id,
                 )
             ).scalar_one()
@@ -733,4 +862,3 @@ class TestInventoryCostReconciliation:
         assert event.classification == "USER_CONFIRMED"
         assert event.resolution_note == "Verified supplier invoice for opening stock"
         assert stored_balance.unit_cost == Decimal("25.00")
-

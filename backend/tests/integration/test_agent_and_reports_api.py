@@ -5,8 +5,9 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Phase 5: Agentic Gemini AI Layer & Reports (Modules 11 & 12, UC-83 to UC-100).
 """
 
-from datetime import date, timedelta
 import uuid
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -29,12 +30,14 @@ def auth_user():
     repo = PostgresUserRepository()
     email = f"agent_user_{uuid.uuid4().hex[:8]}@arthlens.org"
     password_hash = hash_password("ValidPassword2026!")
-    user_id = repo.save({
-        "email": email,
-        "password_hash": password_hash,
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = repo.save(
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(str(user_id), email, [Role.ENTREPRENEUR.value])
     return {
         "id": str(user_id),
@@ -141,12 +144,11 @@ class TestAgentAndReportingAPI:
         biz_id = b_res.json()["id"]
 
         # Add customer and sales invoice
-        c_res = client.post(
+        client.post(
             f"/businesses/{biz_id}/customers",
             json={"name": "National Hardware Ltd", "opening_balance": 15000.0},
             headers=auth_user["headers"],
         )
-        cust_id = c_res.json()["id"]
 
         # Add goal
         client.post(
@@ -160,7 +162,9 @@ class TestAgentAndReportingAPI:
             headers=auth_user["headers"],
         )
 
-        pdf_res = client.get(f"/businesses/{biz_id}/reports/dossier.pdf", headers=auth_user["headers"])
+        pdf_res = client.get(
+            f"/businesses/{biz_id}/reports/dossier.pdf", headers=auth_user["headers"]
+        )
         assert pdf_res.status_code == 200
         assert pdf_res.headers["content-type"] == "application/pdf"
         assert pdf_res.content.startswith(b"%PDF-")
@@ -195,12 +199,17 @@ class TestAgentAndReportingAPI:
         assert eval_res.status_code == 200, eval_res.text
 
         # Fetch decision history to get evaluation_id
-        hist = client.get(f"/businesses/{biz_id}/decisions/history", headers=auth_user["headers"]).json()
+        hist = client.get(
+            f"/businesses/{biz_id}/decisions/history", headers=auth_user["headers"]
+        ).json()
         assert len(hist) >= 1
         eval_id = hist[0]["id"]
 
         # Generate brief PDF
-        brief_res = client.get(f"/businesses/{biz_id}/reports/decisions/{eval_id}/brief.pdf", headers=auth_user["headers"])
+        brief_res = client.get(
+            f"/businesses/{biz_id}/reports/decisions/{eval_id}/brief.pdf",
+            headers=auth_user["headers"],
+        )
         assert brief_res.status_code == 200
         assert brief_res.headers["content-type"] == "application/pdf"
         assert brief_res.content.startswith(b"%PDF-")
@@ -223,7 +232,10 @@ class TestAgentAndReportingAPI:
         cust_id = c_res.json()["id"]
 
         # Export CSV
-        csv_res = client.get(f"/businesses/{biz_id}/reports/customers/{cust_id}/ledger.csv", headers=auth_user["headers"])
+        csv_res = client.get(
+            f"/businesses/{biz_id}/reports/customers/{cust_id}/ledger.csv",
+            headers=auth_user["headers"],
+        )
         assert csv_res.status_code == 200
         assert "text/csv" in csv_res.headers["content-type"]
         csv_content = csv_res.text
@@ -231,7 +243,6 @@ class TestAgentAndReportingAPI:
         assert "date,type,reference,debit,credit,running_balance,notes" in csv_content
         # Check that formula prefix is sanitized with a leading single quote
         assert not any(line.startswith("=") for line in csv_content.splitlines())
-
 
     def test_invoice_pdf_and_general_ledger_csv_export(self, client, auth_user):
         """Tests tax invoice PDF generation and general ledger journal entries CSV export."""
@@ -291,13 +302,17 @@ class TestAgentAndReportingAPI:
         inv_id = inv_res.json()["id"]
 
         # Test Invoice PDF generation
-        pdf_res = client.get(f"/businesses/{biz_id}/invoices/{inv_id}/pdf", headers=auth_user["headers"])
+        pdf_res = client.get(
+            f"/businesses/{biz_id}/invoices/{inv_id}/pdf", headers=auth_user["headers"]
+        )
         assert pdf_res.status_code == 200
         assert pdf_res.headers["content-type"] == "application/pdf"
         assert pdf_res.content.startswith(b"%PDF-")
 
         # Test General Ledger CSV export
-        gl_csv_res = client.get(f"/businesses/{biz_id}/reports/ledger.csv", headers=auth_user["headers"])
+        gl_csv_res = client.get(
+            f"/businesses/{biz_id}/reports/ledger.csv", headers=auth_user["headers"]
+        )
         assert gl_csv_res.status_code == 200
         assert "text/csv" in gl_csv_res.headers["content-type"]
         gl_csv = gl_csv_res.text
@@ -338,12 +353,14 @@ class TestAgentAndReportingAPI:
         # 4. User B (separate user added to same business) attempts to continue User A's session
         repo = PostgresUserRepository()
         u2_email = f"user2_{uuid.uuid4().hex[:6]}@arthlens.org"
-        u2_id = repo.save({
-            "email": u2_email,
-            "password_hash": hash_password("ValidPassword2026!"),
-            "roles": [Role.ENTREPRENEUR.value],
-            "quota_counters": {"runs_today": 0},
-        })
+        u2_id = repo.save(
+            {
+                "email": u2_email,
+                "password_hash": hash_password("ValidPassword2026!"),
+                "roles": [Role.ENTREPRENEUR.value],
+                "quota_counters": {"runs_today": 0},
+            }
+        )
         u2_token, _ = create_access_token(str(u2_id), u2_email, [Role.ENTREPRENEUR.value])
         u2_headers = {"Authorization": f"Bearer {u2_token}"}
 
@@ -361,7 +378,10 @@ class TestAgentAndReportingAPI:
             headers=u2_headers,
         )
         assert hijack_res.status_code == 403
-        assert "cross-user" in hijack_res.json()["detail"].lower() or "permission" in hijack_res.json()["detail"].lower()
+        assert (
+            "cross-user" in hijack_res.json()["detail"].lower()
+            or "permission" in hijack_res.json()["detail"].lower()
+        )
 
     def test_goal_milestone_and_evidence_backed_deviation_endpoints(self, client, auth_user):
         """Goal milestones define planned progress and deviation responses carry evidence."""
@@ -437,12 +457,14 @@ class TestAgentAndReportingAPI:
         business_uuid = uuid.UUID(business_id)
         session_id = uuid.uuid4()
         with get_session_factory()() as session, session.begin():
-            session.add(AgentSessionModel(
-                id=session_id,
-                business_id=business_uuid,
-                user_id=uuid.UUID(auth_user["id"]),
-                status="ACTIVE",
-            ))
+            session.add(
+                AgentSessionModel(
+                    id=session_id,
+                    business_id=business_uuid,
+                    user_id=uuid.UUID(auth_user["id"]),
+                    status="ACTIVE",
+                )
+            )
 
         title = f"Confirmed reserve goal {uuid.uuid4().hex[:6]}"
         action_response = client.post(

@@ -34,7 +34,12 @@ def upgrade() -> None:
     )
     op.add_column(
         "inventory_movements",
-        sa.Column("cost_reconciliation_status", sa.String(length=32), nullable=False, server_default="VERIFIED"),
+        sa.Column(
+            "cost_reconciliation_status",
+            sa.String(length=32),
+            nullable=False,
+            server_default="VERIFIED",
+        ),
     )
     op.add_column(
         "inventory_movements",
@@ -48,7 +53,9 @@ def upgrade() -> None:
         ["id"],
         ondelete="SET NULL",
     )
-    op.add_column("inventory_movements", sa.Column("reconciled_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        "inventory_movements", sa.Column("reconciled_at", sa.DateTime(timezone=True), nullable=True)
+    )
     op.add_column(
         "inventory_movements",
         sa.Column("reconciled_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
@@ -71,7 +78,8 @@ def upgrade() -> None:
     # A purchase movement has a durable purchase reference and a matching line
     # with the same product, quantity, and unit price. That relationship is
     # sufficient to recover the original cost without estimating.
-    op.execute(sa.text("""
+    op.execute(
+        sa.text("""
         UPDATE inventory_movements AS movement
         SET cost_basis = movement.unit_price,
             source_purchase_item_id = CASE WHEN (
@@ -101,12 +109,14 @@ def upgrade() -> None:
                 AND item.quantity = movement.quantity
                 AND item.unit_price = movement.unit_price
           )
-    """))
+    """)
+    )
 
     # Link historical purchase-return movements to their immutable source line
     # only when the match is unique. Ambiguous duplicates remain unlinked for
     # explicit review during the reconciliation run.
-    op.execute(sa.text("""
+    op.execute(
+        sa.text("""
         UPDATE inventory_movements AS movement
         SET source_purchase_item_id = item.purchase_item_id
         FROM purchase_return_items AS item
@@ -124,12 +134,14 @@ def upgrade() -> None:
                 AND candidate.quantity = movement.quantity
                 AND candidate.original_unit_price = movement.unit_price
           ) = 1
-    """))
+    """)
+    )
 
     # Do not infer that a zero basis is valid from the mere presence of some
     # zero-price purchase for the same product. Chronological replay can prove
     # a fully supported zero-cost stream; ambiguous historical zeroes remain open.
-    op.execute(sa.text("""
+    op.execute(
+        sa.text("""
         UPDATE inventory_movements
         SET cost_reconciliation_status = 'UNRECONCILED'
         WHERE cost_basis IS NULL
@@ -137,7 +149,8 @@ def upgrade() -> None:
                 cost_basis = 0
                 AND movement_type IN ('SALE', 'RETURN', 'OPENING', 'ADJUSTMENT')
            )
-    """))
+    """)
+    )
 
     op.create_table(
         "inventory_cost_reconciliations",
@@ -146,8 +159,12 @@ def upgrade() -> None:
         sa.Column("mode", sa.String(length=32), nullable=False),
         sa.Column("status", sa.String(length=32), nullable=False),
         sa.Column("created_by", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("summary", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "summary", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"
+        ),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.ForeignKeyConstraint(["business_id"], ["businesses.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
@@ -167,10 +184,19 @@ def upgrade() -> None:
         sa.Column("classification", sa.String(length=40), nullable=False),
         sa.Column("prior_cost_basis", sa.Numeric(14, 2), nullable=True),
         sa.Column("resolved_cost_basis", sa.Numeric(14, 2), nullable=True),
-        sa.Column("source_evidence", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"),
+        sa.Column(
+            "source_evidence",
+            postgresql.JSONB(astext_type=sa.Text()),
+            nullable=False,
+            server_default="{}",
+        ),
         sa.Column("resolution_note", sa.Text(), nullable=False, server_default=""),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.ForeignKeyConstraint(["reconciliation_id"], ["inventory_cost_reconciliations.id"], ondelete="RESTRICT"),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.ForeignKeyConstraint(
+            ["reconciliation_id"], ["inventory_cost_reconciliations.id"], ondelete="RESTRICT"
+        ),
         sa.ForeignKeyConstraint(["movement_id"], ["inventory_movements.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["product_id"], ["products.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
@@ -183,13 +209,25 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_inventory_cost_reconciliation_events_run_product", table_name="inventory_cost_reconciliation_events")
+    op.drop_index(
+        "ix_inventory_cost_reconciliation_events_run_product",
+        table_name="inventory_cost_reconciliation_events",
+    )
     op.drop_table("inventory_cost_reconciliation_events")
-    op.drop_index("ix_inventory_cost_reconciliations_business_created", table_name="inventory_cost_reconciliations")
+    op.drop_index(
+        "ix_inventory_cost_reconciliations_business_created",
+        table_name="inventory_cost_reconciliations",
+    )
     op.drop_table("inventory_cost_reconciliations")
-    op.drop_constraint("check_inventory_cost_reconciliation_status", "inventory_movements", type_="check")
-    op.drop_constraint("fk_inventory_movements_reconciled_by_user", "inventory_movements", type_="foreignkey")
-    op.drop_constraint("fk_inventory_movements_source_purchase_item", "inventory_movements", type_="foreignkey")
+    op.drop_constraint(
+        "check_inventory_cost_reconciliation_status", "inventory_movements", type_="check"
+    )
+    op.drop_constraint(
+        "fk_inventory_movements_reconciled_by_user", "inventory_movements", type_="foreignkey"
+    )
+    op.drop_constraint(
+        "fk_inventory_movements_source_purchase_item", "inventory_movements", type_="foreignkey"
+    )
     op.drop_column("inventory_movements", "reconciliation_note")
     op.drop_column("inventory_movements", "source_purchase_item_id")
     op.drop_column("inventory_movements", "reconciled_by_user_id")

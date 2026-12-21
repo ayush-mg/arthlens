@@ -14,12 +14,11 @@ Resolves:
 3. Creates table revoked_tokens for shared JWT invalidation upon logout.
 4. Creates table rate_limits for atomic, concurrency-safe distributed rate limiting.
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "004_auth_immutability_and_roles"
@@ -40,7 +39,10 @@ def upgrade() -> None:
         [
             {"id": "ENTREPRENEUR", "description": "Entrepreneur creating scenarios and runs"},
             {"id": "STEWARD", "description": "Domain steward approving rules and managing sources"},
-            {"id": "ADMIN", "description": "System administrator managing users, quotas, and audit"},
+            {
+                "id": "ADMIN",
+                "description": "System administrator managing users, quotas, and audit",
+            },
         ],
     )
 
@@ -65,7 +67,12 @@ def upgrade() -> None:
     op.create_table(
         "revoked_tokens",
         sa.Column("jti", sa.Text(), primary_key=True),
-        sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
+        sa.Column(
+            "revoked_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.text("now()"),
+        ),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_index("ix_revoked_tokens_expires_at", "revoked_tokens", ["expires_at"])

@@ -10,33 +10,31 @@ Validates:
 6. Row-level locks (with_for_update) prevent overselling under concurrent deductions.
 """
 
+import uuid
 from datetime import date
 from decimal import Decimal
-import uuid
+
 import pytest
 
 from backend.arthlens.domain.business import (
     Business,
     Customer,
     InventoryBalance,
-    InvoiceStatus,
     Money,
     PaymentMethod,
     Product,
     Supplier,
 )
+from backend.arthlens.finance.intelligence import FinancialIntelligenceEngine
 from backend.arthlens.infra.business_repositories import (
     PostgresBusinessRepository,
     PostgresCustomerRepository,
     PostgresInventoryRepository,
     PostgresPaymentRepository,
     PostgresProductRepository,
-    PostgresPurchaseRepository,
-    PostgresSalesInvoiceRepository,
     PostgresSupplierRepository,
 )
 from backend.arthlens.infra.repositories import PostgresUserRepository
-from backend.arthlens.finance.intelligence import FinancialIntelligenceEngine
 from backend.arthlens.security.password import hash_password
 from backend.arthlens.security.roles import Role
 from backend.arthlens.services.business_service import (
@@ -58,12 +56,14 @@ def two_tenants():
     inv_repo = PostgresInventoryRepository()
 
     # Business A
-    u_a = user_repo.save({
-        "email": f"concur_a_{uuid.uuid4().hex[:6]}@arthlens.org",
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    u_a = user_repo.save(
+        {
+            "email": f"concur_a_{uuid.uuid4().hex[:6]}@arthlens.org",
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     biz_a = Business(
         id=uuid.uuid4(),
         owner_id=u_a,
@@ -99,22 +99,26 @@ def two_tenants():
     prod_repo.create(prod_a)
 
     # Seed 50 units in stock for Product A
-    inv_repo.save_balance(InventoryBalance(
-        id=uuid.uuid4(),
-        business_id=biz_a.id,
-        product_id=prod_a.id,
-        quantity_on_hand=Decimal("50.0"),
-        unit_cost=Money.from_float(60.0),
-        total_valuation=Money.from_float(3000.0),
-    ))
+    inv_repo.save_balance(
+        InventoryBalance(
+            id=uuid.uuid4(),
+            business_id=biz_a.id,
+            product_id=prod_a.id,
+            quantity_on_hand=Decimal("50.0"),
+            unit_cost=Money.from_float(60.0),
+            total_valuation=Money.from_float(3000.0),
+        )
+    )
 
     # Business B
-    u_b = user_repo.save({
-        "email": f"concur_b_{uuid.uuid4().hex[:6]}@arthlens.org",
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    u_b = user_repo.save(
+        {
+            "email": f"concur_b_{uuid.uuid4().hex[:6]}@arthlens.org",
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     biz_b = Business(
         id=uuid.uuid4(),
         owner_id=u_b,
@@ -161,9 +165,15 @@ def two_tenants():
     prod_repo.create(prod_b)
 
     return {
-        "biz_a": biz_a, "cust_a": cust_a, "prod_a": prod_a,
-        "biz_b": biz_b, "cust_b": cust_b, "sup_b": sup_b, "prod_b": prod_b,
-        "u_a": u_a, "u_b": u_b,
+        "biz_a": biz_a,
+        "cust_a": cust_a,
+        "prod_a": prod_a,
+        "biz_b": biz_b,
+        "cust_b": cust_b,
+        "sup_b": sup_b,
+        "prod_b": prod_b,
+        "u_a": u_a,
+        "u_b": u_b,
     }
 
 
@@ -181,7 +191,14 @@ def test_cross_business_line_item_validation(two_tenants):
             invoice_number="INV-A-CROSS-PROD",
             invoice_date=date.today(),
             due_date=date.today(),
-            items=[{"product_id": t["prod_b"].id, "description": "Foreign Item", "quantity": 5.0, "unit_price": 200.0}],
+            items=[
+                {
+                    "product_id": t["prod_b"].id,
+                    "description": "Foreign Item",
+                    "quantity": 5.0,
+                    "unit_price": 200.0,
+                }
+            ],
         )
     assert "does not belong to authorized business" in str(exc_info.value)
 
@@ -199,7 +216,14 @@ def test_cross_business_customer_validation(two_tenants):
             invoice_number="INV-A-CROSS-CUST",
             invoice_date=date.today(),
             due_date=date.today(),
-            items=[{"product_id": t["prod_a"].id, "description": "Valid Item", "quantity": 2.0, "unit_price": 100.0}],
+            items=[
+                {
+                    "product_id": t["prod_a"].id,
+                    "description": "Valid Item",
+                    "quantity": 2.0,
+                    "unit_price": 100.0,
+                }
+            ],
         )
     assert "does not belong to authorized business" in str(exc_info.value)
 
@@ -217,7 +241,14 @@ def test_cross_business_supplier_validation(two_tenants):
             bill_number="BILL-CROSS-SUP",
             purchase_date=date.today(),
             due_date=date.today(),
-            items=[{"product_id": t["prod_a"].id, "description": "Raw Material", "quantity": 10.0, "unit_price": 60.0}],
+            items=[
+                {
+                    "product_id": t["prod_a"].id,
+                    "description": "Raw Material",
+                    "quantity": 10.0,
+                    "unit_price": 60.0,
+                }
+            ],
         )
     assert "does not belong to authorized business" in str(exc_info.value)
 
@@ -234,7 +265,14 @@ def test_payment_idempotency_key_prevents_duplicate_payments(two_tenants):
         invoice_number=f"INV-{uuid.uuid4().hex[:6]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 10.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 10.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
 
     idem_key = f"pay_idem_{uuid.uuid4().hex}"
@@ -291,7 +329,14 @@ def test_atomic_invoice_cancellation_rolls_back_stock_and_ledger(two_tenants):
         invoice_number=f"INV-{uuid.uuid4().hex[:6]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 15.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 15.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
 
     bal_after_inv = inv_repo.get_balance(t["biz_a"].id, t["prod_a"].id)
@@ -313,21 +358,27 @@ def test_atomic_invoice_cancellation_rolls_back_stock_and_ledger(two_tenants):
     assert bal_after_cancel.quantity_on_hand == Decimal("50.0")
     assert bal_after_cancel.total_valuation == valuation_before
     cancel_movements = [
-        movement for movement in inv_repo.list_movements(t["biz_a"].id, t["prod_a"].id)
+        movement
+        for movement in inv_repo.list_movements(t["biz_a"].id, t["prod_a"].id)
         if movement.reference_id == str(inv.id)
     ]
     assert all(movement.cost_basis == Money(60) for movement in cancel_movements)
 
     invoice_journals = [
-        entry for entry in svc.journal_repo.list_by_business(t["biz_a"].id)
+        entry
+        for entry in svc.journal_repo.list_by_business(t["biz_a"].id)
         if entry.reference_id == inv.id
     ]
     cogs_debits = sum(
-        line.debit.amount for entry in invoice_journals for line in entry.lines
+        line.debit.amount
+        for entry in invoice_journals
+        for line in entry.lines
         if line.account_code == "5010"
     )
     cogs_credits = sum(
-        line.credit.amount for entry in invoice_journals for line in entry.lines
+        line.credit.amount
+        for entry in invoice_journals
+        for line in entry.lines
         if line.account_code == "5010"
     )
     assert cogs_debits == cogs_credits
@@ -350,7 +401,14 @@ def test_paid_invoice_cannot_be_cancelled(two_tenants):
         invoice_number=f"INV-PAID-{uuid.uuid4().hex[:6]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 2.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 2.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
     svc.record_invoice_payment(
         business_id=t["biz_a"].id,
@@ -362,7 +420,9 @@ def test_paid_invoice_cannot_be_cancelled(two_tenants):
     )
 
     with pytest.raises(InvalidOperationError, match="paid or partially paid"):
-        svc.cancel_sales_invoice(t["biz_a"].id, invoice.id, t["u_a"], "Customer paid part of invoice")
+        svc.cancel_sales_invoice(
+            t["biz_a"].id, invoice.id, t["u_a"], "Customer paid part of invoice"
+        )
 
 
 def test_cancelled_invoice_rejects_payment(two_tenants):
@@ -375,7 +435,14 @@ def test_cancelled_invoice_rejects_payment(two_tenants):
         invoice_number=f"INV-CANCEL-{uuid.uuid4().hex[:6]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 2.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 2.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
     svc.cancel_sales_invoice(t["biz_a"].id, invoice.id, t["u_a"], "Entered in error")
 
@@ -388,6 +455,7 @@ def test_cancelled_invoice_rejects_payment(two_tenants):
             payment_date=date.today(),
             payment_method=PaymentMethod.UPI,
         )
+
 
 def test_conflicting_idempotency_key_raises_conflict(two_tenants):
     """
@@ -405,7 +473,14 @@ def test_conflicting_idempotency_key_raises_conflict(two_tenants):
         invoice_number=f"INV-{uuid.uuid4().hex[:6]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 5.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 5.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
 
     # Invoice 2
@@ -416,7 +491,14 @@ def test_conflicting_idempotency_key_raises_conflict(two_tenants):
         invoice_number=f"INV-{uuid.uuid4().hex[:6]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 5.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 5.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
 
     idem_key = f"pay_shared_key_{uuid.uuid4().hex}"
@@ -443,7 +525,9 @@ def test_conflicting_idempotency_key_raises_conflict(two_tenants):
             payment_method=PaymentMethod.CASH,
             idempotency_key=idem_key,
         )
-    assert "conflicting parameters" in str(exc_info.value) or "conflict" in str(exc_info.value).lower()
+    assert (
+        "conflicting parameters" in str(exc_info.value) or "conflict" in str(exc_info.value).lower()
+    )
 
     # Attempt reuse on Invoice 1 but with different amount 200 (conflict)
     with pytest.raises(IdempotencyConflictError):
@@ -464,7 +548,9 @@ def test_hard_closed_period_prevents_backdated_tampering(two_tenants):
     backdated invoices, payments, or ledger postings.
     """
     from datetime import timedelta
+
     from backend.arthlens.domain.business import FinancialPeriodStatus
+
     svc = BusinessService()
     t = two_tenants
 
@@ -495,7 +581,14 @@ def test_hard_closed_period_prevents_backdated_tampering(two_tenants):
             invoice_number=f"INV-BACK-{uuid.uuid4().hex[:4]}",
             invoice_date=last_month_start + timedelta(days=5),
             due_date=last_month_start + timedelta(days=10),
-            items=[{"product_id": t["prod_a"].id, "description": "Backdated Item", "quantity": 1.0, "unit_price": 100.0}],
+            items=[
+                {
+                    "product_id": t["prod_a"].id,
+                    "description": "Backdated Item",
+                    "quantity": 1.0,
+                    "unit_price": 100.0,
+                }
+            ],
         )
     assert "locked/closed" in str(exc_info.value)
 
@@ -515,7 +608,14 @@ def test_general_ledger_trial_balance_is_balanced(two_tenants):
         invoice_number=f"INV-TB-{uuid.uuid4().hex[:4]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 20.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 20.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
 
     # Record partial payment of 800
@@ -549,8 +649,8 @@ def test_sales_return_restores_stock_and_adjusts_khata(two_tenants):
     """
     Item 23: Sales return restores physical stock and adjusts customer balance.
     """
-    svc = BusinessService()
     t = two_tenants
+    svc = BusinessService()
     inv_repo = PostgresInventoryRepository()
     cust_repo = PostgresCustomerRepository()
 
@@ -562,7 +662,14 @@ def test_sales_return_restores_stock_and_adjusts_khata(two_tenants):
         invoice_number=f"INV-RET-{uuid.uuid4().hex[:4]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Good", "quantity": 10.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Good",
+                "quantity": 10.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
 
     stock_after_sale = inv_repo.get_balance(t["biz_a"].id, t["prod_a"].id).quantity_on_hand
@@ -586,7 +693,8 @@ def test_sales_return_restores_stock_and_adjusts_khata(two_tenants):
     valuation_after_return = inv_repo.get_balance(t["biz_a"].id, t["prod_a"].id).total_valuation
     assert valuation_after_return == Money(2640)
     return_movements = [
-        movement for movement in inv_repo.list_movements(t["biz_a"].id, t["prod_a"].id)
+        movement
+        for movement in inv_repo.list_movements(t["biz_a"].id, t["prod_a"].id)
         if movement.reference_id == str(inv.id) and movement.reason.startswith("Sales Return:")
     ]
     assert return_movements[-1].cost_basis == Money(60)
@@ -605,7 +713,7 @@ def test_sales_return_restores_stock_and_adjusts_khata(two_tenants):
 # AUDIT ITEM 4: Concurrent PostgreSQL Race & Locking Verification Tests
 # ==============================================================================
 
-import concurrent.futures
+import concurrent.futures  # noqa: E402
 
 
 def test_concurrent_stock_deductions_prevent_overselling(two_tenants):
@@ -616,7 +724,6 @@ def test_concurrent_stock_deductions_prevent_overselling(two_tenants):
     Pessimistic row-level locks (with_for_update) MUST ensure exactly 4 succeed
     and 2 fail with InsufficientInventoryError, with final stock strictly 0.0.
     """
-    svc = BusinessService()
     t = two_tenants
     inv_repo = PostgresInventoryRepository()
     prod_repo = PostgresProductRepository()
@@ -633,14 +740,16 @@ def test_concurrent_stock_deductions_prevent_overselling(two_tenants):
         purchase_price=Money.from_float(300.0),
     )
     prod_repo.create(test_prod)
-    inv_repo.save_balance(InventoryBalance(
-        id=uuid.uuid4(),
-        business_id=t["biz_a"].id,
-        product_id=test_prod.id,
-        quantity_on_hand=Decimal("20.0"),
-        unit_cost=Money.from_float(300.0),
-        total_valuation=Money.from_float(6000.0),
-    ))
+    inv_repo.save_balance(
+        InventoryBalance(
+            id=uuid.uuid4(),
+            business_id=t["biz_a"].id,
+            product_id=test_prod.id,
+            quantity_on_hand=Decimal("20.0"),
+            unit_cost=Money.from_float(300.0),
+            total_valuation=Money.from_float(6000.0),
+        )
+    )
 
     successes = []
     failures = []
@@ -655,7 +764,14 @@ def test_concurrent_stock_deductions_prevent_overselling(two_tenants):
                 invoice_number=f"RACE-INV-{thread_idx}-{uuid.uuid4().hex[:4]}",
                 invoice_date=date.today(),
                 due_date=date.today(),
-                items=[{"product_id": test_prod.id, "description": "Unit", "quantity": 5.0, "unit_price": 500.0}],
+                items=[
+                    {
+                        "product_id": test_prod.id,
+                        "description": "Unit",
+                        "quantity": 5.0,
+                        "unit_price": 500.0,
+                    }
+                ],
             )
             return ("SUCCESS", inv.id)
         except InsufficientInventoryError as e:
@@ -677,7 +793,9 @@ def test_concurrent_stock_deductions_prevent_overselling(two_tenants):
 
     # Final stock in PostgreSQL must be exactly 0.0 with ZERO overselling
     final_bal = inv_repo.get_balance(t["biz_a"].id, test_prod.id)
-    assert final_bal.quantity_on_hand == Decimal("0.0"), f"Expected 0.0 on hand, got {final_bal.quantity_on_hand}"
+    assert final_bal.quantity_on_hand == Decimal("0.0"), (
+        f"Expected 0.0 on hand, got {final_bal.quantity_on_hand}"
+    )
 
 
 def test_concurrent_payments_with_idempotency_are_race_safe(two_tenants):
@@ -700,7 +818,14 @@ def test_concurrent_payments_with_idempotency_are_race_safe(two_tenants):
         invoice_number=f"RACE-PAY-INV-{uuid.uuid4().hex[:6]}",
         invoice_date=date.today(),
         due_date=date.today(),
-        items=[{"product_id": t["prod_a"].id, "description": "Item", "quantity": 10.0, "unit_price": 100.0}],
+        items=[
+            {
+                "product_id": t["prod_a"].id,
+                "description": "Item",
+                "quantity": 10.0,
+                "unit_price": 100.0,
+            }
+        ],
     )
 
     cust_bal_before = cust_repo.get_by_id(t["cust_a"].id).current_balance
@@ -726,18 +851,26 @@ def test_concurrent_payments_with_idempotency_are_race_safe(two_tenants):
             payment_ids.append(f.result())
 
     # All 8 threads must return the exact same Payment ID
-    assert len(set(payment_ids)) == 1, f"Expected 1 unique payment ID across all 8 threads, got {set(payment_ids)}"
+    assert len(set(payment_ids)) == 1, (
+        f"Expected 1 unique payment ID across all 8 threads, got {set(payment_ids)}"
+    )
 
     # In database, exactly one payment record exists for this idempotency key
     with pay_repo.session_factory() as session:
-        from backend.arthlens.infra.models import PaymentModel
         from sqlalchemy import select
-        payments_in_db = session.execute(
-            select(PaymentModel).where(
-                PaymentModel.business_id == t["biz_a"].id,
-                PaymentModel.idempotency_key == shared_idem_key,
+
+        from backend.arthlens.infra.models import PaymentModel
+
+        payments_in_db = (
+            session.execute(
+                select(PaymentModel).where(
+                    PaymentModel.business_id == t["biz_a"].id,
+                    PaymentModel.idempotency_key == shared_idem_key,
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(payments_in_db) == 1, f"Expected 1 payment in DB, got {len(payments_in_db)}"
 
     # Customer balance must be credited exactly once (400.0 less than before)
@@ -768,14 +901,16 @@ def test_concurrent_invoice_posting_and_customer_balance_updates(two_tenants):
         purchase_price=Money.from_float(50.0),
     )
     prod_repo.create(stock_prod)
-    inv_repo.save_balance(InventoryBalance(
-        id=uuid.uuid4(),
-        business_id=t["biz_a"].id,
-        product_id=stock_prod.id,
-        quantity_on_hand=Decimal("100.0"),
-        unit_cost=Money.from_float(50.0),
-        total_valuation=Money.from_float(5000.0),
-    ))
+    inv_repo.save_balance(
+        InventoryBalance(
+            id=uuid.uuid4(),
+            business_id=t["biz_a"].id,
+            product_id=stock_prod.id,
+            quantity_on_hand=Decimal("100.0"),
+            unit_cost=Money.from_float(50.0),
+            total_valuation=Money.from_float(5000.0),
+        )
+    )
 
     cust_bal_before = cust_repo.get_by_id(t["cust_a"].id).current_balance
 
@@ -788,7 +923,14 @@ def test_concurrent_invoice_posting_and_customer_balance_updates(two_tenants):
             invoice_number=f"CONCUR-POST-{idx}-{uuid.uuid4().hex[:4]}",
             invoice_date=date.today(),
             due_date=date.today(),
-            items=[{"product_id": stock_prod.id, "description": "Sack", "quantity": 2.0, "unit_price": 100.0}],
+            items=[
+                {
+                    "product_id": stock_prod.id,
+                    "description": "Sack",
+                    "quantity": 2.0,
+                    "unit_price": 100.0,
+                }
+            ],
         )
         return inv.total_amount.amount
 

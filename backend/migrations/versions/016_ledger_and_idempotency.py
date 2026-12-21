@@ -42,7 +42,9 @@ def upgrade() -> None:
             sa.ForeignKey("users.id", ondelete="SET NULL"),
             nullable=True,
         ),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.UniqueConstraint("business_id", "period_name", name="uq_business_period_name"),
     )
 
@@ -63,7 +65,9 @@ def upgrade() -> None:
         sa.Column("reference_id", postgresql.UUID(as_uuid=True), nullable=True, index=True),
         sa.Column("description", sa.Text(), nullable=False),
         sa.Column("is_posted", sa.Boolean(), nullable=False, server_default="true"),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.UniqueConstraint("business_id", "entry_number", name="uq_journal_entry_number"),
     )
 

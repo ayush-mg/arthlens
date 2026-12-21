@@ -65,4 +65,15 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
-ignore = ["E501"]
+# E501: long lines handled by formatter/readability; E712: SQLAlchemy Column == True/False is intentional SQL
+ignore = ["E501", "E712"]
+
+[tool.mypy]
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "reportlab.*",
+    "argon2.*",
+]
+ignore_missing_imports = true

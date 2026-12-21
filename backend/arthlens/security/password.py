@@ -6,11 +6,12 @@ Phase: P1-6 (Authentication, Roles, RBAC, Audit Events and Rate Limiting).
 """
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, InvalidHashError, VerificationError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 
 class PasswordValidationError(ValueError):
     """Raised when password input fails length or character criteria."""
+
     pass
 
 
@@ -57,7 +58,7 @@ def verify_password(plaintext: str, password_hash: str) -> bool:
         return False
     try:
         return _hasher.verify(password_hash, plaintext)
-    except (VerifyMismatchError, InvalidHashError, VerificationError, Exception):
+    except VerifyMismatchError, InvalidHashError, VerificationError, Exception:
         return False
 
 

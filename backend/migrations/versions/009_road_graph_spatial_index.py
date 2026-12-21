@@ -4,6 +4,7 @@ Revision ID: 009_road_graph_spatial_index
 Revises: 008_geo_unit_geom_source
 Create Date: 2026-11-07
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -27,7 +28,11 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("osm_node_id", sa.Text(), nullable=False),
-        sa.Column("geometry", Geometry(geometry_type="POINT", srid=4326, spatial_index=False), nullable=False),
+        sa.Column(
+            "geometry",
+            Geometry(geometry_type="POINT", srid=4326, spatial_index=False),
+            nullable=False,
+        ),
         sa.Column(
             "source_record_id",
             sa.Text(),
@@ -73,7 +78,11 @@ def upgrade() -> None:
         ),
         sa.Column("length_m", sa.Double(), nullable=False),
         sa.Column("road_class", sa.Text(), nullable=False),
-        sa.Column("geometry", Geometry(geometry_type="LINESTRING", srid=4326, spatial_index=False), nullable=False),
+        sa.Column(
+            "geometry",
+            Geometry(geometry_type="LINESTRING", srid=4326, spatial_index=False),
+            nullable=False,
+        ),
         sa.Column(
             "source_record_id",
             sa.Text(),

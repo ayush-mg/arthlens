@@ -5,8 +5,9 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Phase 3: Financial Understanding & Analytics (P&L, Cash Flow, Working Capital, Ageing, Break-even, Health Score).
 """
 
-from datetime import date, timedelta
 import uuid
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -29,12 +30,14 @@ def auth_user():
     repo = PostgresUserRepository()
     email = f"cfo_{uuid.uuid4().hex[:8]}@arthlens.org"
     password_hash = hash_password("ValidPassword2026!")
-    user_id = repo.save({
-        "email": email,
-        "password_hash": password_hash,
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = repo.save(
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(str(user_id), email, [Role.ENTREPRENEUR.value])
     return {
         "id": str(user_id),
@@ -104,11 +107,13 @@ class TestFinancialIntelligenceAPI:
             f"/businesses/{business_id}/inventory/reconcile-costs",
             json={
                 "mode": "MANUAL_ATTESTATION",
-                "overrides": [{
-                    "movement_id": movement["movement_id"],
-                    "unit_cost": 115.25,
-                    "note": "Owner verified the supplier receipt for this opening count.",
-                }],
+                "overrides": [
+                    {
+                        "movement_id": movement["movement_id"],
+                        "unit_cost": 115.25,
+                        "note": "Owner verified the supplier receipt for this opening count.",
+                    }
+                ],
             },
             headers=auth_user["headers"],
         )
@@ -252,7 +257,9 @@ class TestFinancialIntelligenceAPI:
         # ======================================================================
         # Test Endpoint 2: Cash Flow Statement
         # ======================================================================
-        cf_res = client.get(f"/businesses/{biz_id}/analytics/cash-flow", headers=auth_user["headers"])
+        cf_res = client.get(
+            f"/businesses/{biz_id}/analytics/cash-flow", headers=auth_user["headers"]
+        )
         assert cf_res.status_code == 200
         cf = cf_res.json()
         # Inflows: 5000 bank + 2000 cash = 7000
@@ -268,7 +275,9 @@ class TestFinancialIntelligenceAPI:
         # ======================================================================
         # Test Endpoint 3: Working Capital & Solvency
         # ======================================================================
-        wc_res = client.get(f"/businesses/{biz_id}/analytics/working-capital", headers=auth_user["headers"])
+        wc_res = client.get(
+            f"/businesses/{biz_id}/analytics/working-capital", headers=auth_user["headers"]
+        )
         assert wc_res.status_code == 200
         wc = wc_res.json()
         assert wc["cash_and_bank"] == 5500.0
@@ -292,7 +301,9 @@ class TestFinancialIntelligenceAPI:
         # ======================================================================
         # Test Endpoint 5: Break-even Analysis
         # ======================================================================
-        be_res = client.get(f"/businesses/{biz_id}/analytics/break-even", headers=auth_user["headers"])
+        be_res = client.get(
+            f"/businesses/{biz_id}/analytics/break-even", headers=auth_user["headers"]
+        )
         assert be_res.status_code == 200
         be = be_res.json()
         assert be["total_revenue"] == 12000.0
@@ -305,7 +316,9 @@ class TestFinancialIntelligenceAPI:
         # ======================================================================
         # Test Endpoint 6: Business Health Score
         # ======================================================================
-        hs_res = client.get(f"/businesses/{biz_id}/analytics/health-score", headers=auth_user["headers"])
+        hs_res = client.get(
+            f"/businesses/{biz_id}/analytics/health-score", headers=auth_user["headers"]
+        )
         assert hs_res.status_code == 200
         hs = hs_res.json()
         assert 0 <= hs["overall_score"] <= 100

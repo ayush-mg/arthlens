@@ -12,8 +12,8 @@ Acceptance Criteria:
 - Untrusted origins are blocked by CSRF defense-in-depth on cookie-authenticated mutations.
 """
 
-import os
 import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,7 +41,9 @@ def test_production_jwt_secret_key_enforcement(monkeypatch):
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
     monkeypatch.delenv("SECRET_KEY", raising=False)
 
-    with pytest.raises(RuntimeError, match="JWT_SECRET_KEY environment variable must be set in production"):
+    with pytest.raises(
+        RuntimeError, match="JWT_SECRET_KEY environment variable must be set in production"
+    ):
         get_jwt_secret_key()
 
     monkeypatch.setenv("JWT_SECRET_KEY", "super_secret_production_key_32_bytes_minimum!")
@@ -73,7 +75,9 @@ def test_unauthenticated_protected_endpoints_return_401(api_client):
             response = api_client.get(path)
         elif method == "POST":
             response = api_client.post(path, json={})
-        assert response.status_code == 401, f"Expected 401 for {method} {path}, got {response.status_code}"
+        assert response.status_code == 401, (
+            f"Expected 401 for {method} {path}, got {response.status_code}"
+        )
 
 
 def test_role_elevation_protection(api_client):
@@ -82,13 +86,15 @@ def test_role_elevation_protection(api_client):
     email = f"entrepreneur_{user_id[:8]}@example.com"
 
     repo = PostgresUserRepository()
-    repo.save({
-        "id": user_id,
-        "email": email,
-        "password_hash": "dummy_hash_for_security_test",
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    repo.save(
+        {
+            "id": user_id,
+            "email": email,
+            "password_hash": "dummy_hash_for_security_test",
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
 
     token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
     cookie_name = get_auth_cookie_name()
@@ -126,13 +132,15 @@ def test_csrf_blocks_untrusted_origins(api_client):
     email = f"user_{user_id[:8]}@example.com"
 
     repo = PostgresUserRepository()
-    repo.save({
-        "id": user_id,
-        "email": email,
-        "password_hash": "dummy_hash_for_security_test",
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    repo.save(
+        {
+            "id": user_id,
+            "email": email,
+            "password_hash": "dummy_hash_for_security_test",
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
 
     token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
     cookie_name = get_auth_cookie_name()
@@ -147,4 +155,3 @@ def test_csrf_blocks_untrusted_origins(api_client):
     )
     assert response.status_code == 403
     assert "Untrusted Origin" in response.text
-

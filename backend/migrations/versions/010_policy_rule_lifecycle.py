@@ -14,8 +14,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.add_column("policy_documents", sa.Column("source_version_id", sa.Text(), nullable=True))
-    op.add_column("policy_documents", sa.Column("verified_by", postgresql.UUID(as_uuid=True), nullable=True))
-    op.add_column("policy_documents", sa.Column("verified_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        "policy_documents", sa.Column("verified_by", postgresql.UUID(as_uuid=True), nullable=True)
+    )
+    op.add_column(
+        "policy_documents", sa.Column("verified_at", sa.DateTime(timezone=True), nullable=True)
+    )
     op.add_column("policy_documents", sa.Column("review_note", sa.Text(), nullable=True))
     op.create_foreign_key(
         "fk_policy_documents_source_version_id",
@@ -32,7 +36,9 @@ def upgrade() -> None:
         ["verified_by"],
         ["id"],
     )
-    op.create_index("ix_policy_documents_source_version_id", "policy_documents", ["source_version_id"])
+    op.create_index(
+        "ix_policy_documents_source_version_id", "policy_documents", ["source_version_id"]
+    )
     op.alter_column(
         "policy_documents",
         "status",
@@ -69,10 +75,16 @@ def upgrade() -> None:
             server_default=sa.text("'[]'::jsonb"),
         ),
     )
-    op.add_column("policy_rules", sa.Column("approved_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        "policy_rules", sa.Column("approved_at", sa.DateTime(timezone=True), nullable=True)
+    )
     op.add_column("policy_rules", sa.Column("approval_note", sa.Text(), nullable=True))
-    op.add_column("policy_rules", sa.Column("retired_by", postgresql.UUID(as_uuid=True), nullable=True))
-    op.add_column("policy_rules", sa.Column("retired_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        "policy_rules", sa.Column("retired_by", postgresql.UUID(as_uuid=True), nullable=True)
+    )
+    op.add_column(
+        "policy_rules", sa.Column("retired_at", sa.DateTime(timezone=True), nullable=True)
+    )
     op.add_column("policy_rules", sa.Column("retirement_reason", sa.Text(), nullable=True))
     op.execute("UPDATE policy_rules SET rule_key = 'legacy-' || id::text WHERE rule_key IS NULL")
     op.execute(
@@ -102,18 +114,40 @@ def upgrade() -> None:
     op.create_table(
         "policy_evaluations",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("owner_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "owner_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("scheme_id", sa.Text(), nullable=False),
-        sa.Column("rule_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("policy_rules.id", ondelete="SET NULL"), nullable=True),
+        sa.Column(
+            "rule_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("policy_rules.id", ondelete="SET NULL"),
+            nullable=True,
+        ),
         sa.Column("rule_key", sa.Text(), nullable=False),
         sa.Column("rule_version", sa.Text(), nullable=True),
         sa.Column("as_of", sa.Date(), nullable=False),
         sa.Column("outcome", sa.Text(), nullable=False),
         sa.Column("status", sa.Text(), nullable=False),
-        sa.Column("fact_quantity_ids", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
+        sa.Column(
+            "fact_quantity_ids",
+            postgresql.JSONB(astext_type=sa.Text()),
+            nullable=False,
+            server_default=sa.text("'{}'::jsonb"),
+        ),
         sa.Column("trace", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
-        sa.CheckConstraint("outcome IN ('TRUE','FALSE','UNKNOWN')", name="check_policy_evaluation_outcome"),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.text("now()"),
+        ),
+        sa.CheckConstraint(
+            "outcome IN ('TRUE','FALSE','UNKNOWN')", name="check_policy_evaluation_outcome"
+        ),
         sa.CheckConstraint(
             "status IN ('RULE_UNAVAILABLE','INSUFFICIENT_DATA','SCENARIO_ONLY','ASSESSED')",
             name="check_policy_evaluation_status",
@@ -143,7 +177,9 @@ def downgrade() -> None:
         op.drop_column("policy_rules", column)
     op.drop_index("ix_policy_documents_source_version_id", table_name="policy_documents")
     op.drop_constraint("fk_policy_documents_verified_by", "policy_documents", type_="foreignkey")
-    op.drop_constraint("fk_policy_documents_source_version_id", "policy_documents", type_="foreignkey")
+    op.drop_constraint(
+        "fk_policy_documents_source_version_id", "policy_documents", type_="foreignkey"
+    )
     for column in ("review_note", "verified_at", "verified_by", "source_version_id"):
         op.drop_column("policy_documents", column)
     op.alter_column(

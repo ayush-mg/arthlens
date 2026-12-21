@@ -5,12 +5,12 @@ Authoritative Reference: ArthLens Build Handbook v1.0 (Part 11, Part 13.1 P1-6).
 Phase: P1-6 (Authentication, Roles, RBAC, Audit Events and Rate Limiting).
 """
 
+import threading
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
-import threading
 from typing import Callable, Optional
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from backend.arthlens.infra.database import get_session_factory
@@ -35,7 +35,7 @@ class InMemoryTokenRevocationStore(TokenRevocationStore):
     """Thread-safe in-memory fake for token revocation."""
 
     def __init__(self) -> None:
-        self._revoked = {}
+        self._revoked: dict[str, datetime] = {}
         self._lock = threading.Lock()
 
     def revoke(self, jti: str, expires_at: datetime) -> None:
@@ -100,13 +100,12 @@ class PostgresTokenRevocationStore(TokenRevocationStore):
 
     def prune_expired_tokens(self) -> int:
         """Bulk prune revoked token records whose natural JWT expiration has elapsed."""
-        from sqlalchemy import delete
         now = datetime.now(timezone.utc)
         with self._get_session() as session:
-            stmt = delete(RevokedTokenModel).where(RevokedTokenModel.expires_at < now)
+            stmt = delete(RevokedTokenModel).where(RevokedTokenModel.expires_at < now)  # type: ignore[arg-type]
             result = session.execute(stmt)
             session.commit()
-            return result.rowcount
+            return int(getattr(result, "rowcount", 0) or 0)
 
 
 _default_revocation_store: Optional[TokenRevocationStore] = None

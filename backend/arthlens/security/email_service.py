@@ -5,7 +5,6 @@ Provides configurable SMTP delivery for production, and safe labeled console
 recovery logging in local development mode.
 """
 
-from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -150,7 +149,9 @@ def send_email_otp(to_email: str, otp_code: str, purpose: str) -> Tuple[bool, st
     3. SMTP delivery (SMTP_HOST / SMTP_USER / SMTP_PASSWORD) -> outbound port 587
     4. Safe development fallback when running outside production
     """
-    subject = "Your ArthLens sign-in code" if purpose == "LOGIN_2FA" else "Verify your ArthLens email"
+    subject = (
+        "Your ArthLens sign-in code" if purpose == "LOGIN_2FA" else "Verify your ArthLens email"
+    )
     text_body = (
         f"Your ArthLens verification code is {otp_code}.\n\n"
         "It expires in 10 minutes and can be used once. If you did not request it, ignore this email."
@@ -164,8 +165,12 @@ def send_email_otp(to_email: str, otp_code: str, purpose: str) -> Tuple[bool, st
         '<p style="color:#94a3b8">This code expires in 10 minutes and can be used once.</p></div>'
     )
 
-    if to_email.lower().endswith((".local", ".test", ".example", "@example.com", "@example.org", "@example.net")):
-        dev_message = f"[AUTH DEV OTP] {purpose} code for {to_email}: {otp_code} (expires in 10 minutes)"
+    if to_email.lower().endswith(
+        (".local", ".test", ".example", "@example.com", "@example.org", "@example.net")
+    ):
+        dev_message = (
+            f"[AUTH DEV OTP] {purpose} code for {to_email}: {otp_code} (expires in 10 minutes)"
+        )
         print(dev_message)
         logger.warning(dev_message)
         return True, "development-console"
@@ -232,9 +237,13 @@ def send_email_otp(to_email: str, otp_code: str, purpose: str) -> Tuple[bool, st
             raise RuntimeError("Email verification delivery is unavailable.") from exc
 
     if not is_dev_mode():
-        raise RuntimeError("Email delivery is unavailable. Configure RESEND_API_KEY or SMTP credentials.")
+        raise RuntimeError(
+            "Email delivery is unavailable. Configure RESEND_API_KEY or SMTP credentials."
+        )
 
-    dev_message = f"[AUTH DEV OTP] {purpose} code for {to_email}: {otp_code} (expires in 10 minutes)"
+    dev_message = (
+        f"[AUTH DEV OTP] {purpose} code for {to_email}: {otp_code} (expires in 10 minutes)"
+    )
     print(dev_message)
     logger.warning(dev_message)
 
@@ -260,7 +269,9 @@ def send_password_reset_email(
                     candidate_base = orig
                     break
         if not candidate_base:
-            candidate_base = "https://arthlens-two.vercel.app" if not is_dev_mode() else "http://localhost:3000"
+            candidate_base = (
+                "https://arthlens-two.vercel.app" if not is_dev_mode() else "http://localhost:3000"
+            )
         base_url = candidate_base
     reset_url = f"{base_url.rstrip('/')}/reset-password?token={reset_token}"
     subject = "ArthLens: Password Recovery Request"
@@ -283,7 +294,9 @@ def send_password_reset_email(
     </div>
     """
 
-    if to_email.lower().endswith((".local", ".test", ".example", "@example.com", "@example.org", "@example.net")):
+    if to_email.lower().endswith(
+        (".local", ".test", ".example", "@example.com", "@example.org", "@example.net")
+    ):
         dev_message = f"[AUTH DEV PASSWORD RESET] Recovery URL for {to_email}: {reset_url}"
         print(dev_message)
         logger.warning(dev_message)
@@ -347,4 +360,3 @@ def send_password_reset_email(
     print(dev_msg)
     logger.info(dev_msg)
     return True, f"Logged to local development console: {reset_url}"
-

@@ -13,11 +13,11 @@ Enforces check constraints for orthogonal geographic coverage dimensions:
 3. analytical_status IN ('ANALYSABLE', 'ANALYSIS_UNAVAILABLE')
 4. Backfills existing records where geometry IS NOT NULL and geometry_status is GEOMETRY_MISSING to GEOMETRY_UNVALIDATED.
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic. Length <= 32 chars.
 revision: str = "007_geo_check_constraints"
@@ -58,4 +58,3 @@ def downgrade() -> None:
     op.drop_constraint("check_geo_unit_analytical_status", "geo_units", type_="check")
     op.drop_constraint("check_geo_unit_geometry_status", "geo_units", type_="check")
     op.drop_constraint("check_geo_unit_coverage_status", "geo_units", type_="check")
-

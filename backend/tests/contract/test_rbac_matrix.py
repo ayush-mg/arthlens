@@ -7,10 +7,11 @@ Authoritative Specification: ArthLens — Business Operating System & Decision I
 import uuid
 
 import pytest
+from fastapi.testclient import TestClient
+
 from backend.arthlens.api.app import create_app
 from backend.arthlens.security.roles import Role
 from backend.arthlens.security.tokens import create_access_token
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -26,13 +27,15 @@ def _auth_cookie_for(user_id: str, email: str, role: Role) -> dict:
     from backend.arthlens.infra.repositories import PostgresUserRepository
 
     repo = PostgresUserRepository()
-    repo.save({
-        "id": user_id,
-        "email": email,
-        "password_hash": "dummy_hash_for_rbac_test",
-        "roles": [role.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    repo.save(
+        {
+            "id": user_id,
+            "email": email,
+            "password_hash": "dummy_hash_for_rbac_test",
+            "roles": [role.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
 
     token, _ = create_access_token(user_id=user_id, email=email, roles=[role.value])
     return {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}
@@ -46,14 +49,17 @@ class TestRBACMatrix:
     """Tests the Role-Based Access Control matrix for ArthLens Business OS."""
 
     # 1. Unauthenticated calls to protected endpoints are rejected
-    @pytest.mark.parametrize("method,path,payload", [
-        ("POST", "/businesses", {"name": "Test Business", "industry": "Retail"}),
-        ("GET", "/businesses", None),
-        ("GET", "/businesses/11111111-1111-1111-1111-111111111111", None),
-        ("GET", "/admin/users", None),
-        ("GET", "/admin/audit", None),
-        ("GET", "/admin/audit-events", None),
-    ])
+    @pytest.mark.parametrize(
+        "method,path,payload",
+        [
+            ("POST", "/businesses", {"name": "Test Business", "industry": "Retail"}),
+            ("GET", "/businesses", None),
+            ("GET", "/businesses/11111111-1111-1111-1111-111111111111", None),
+            ("GET", "/admin/users", None),
+            ("GET", "/admin/audit", None),
+            ("GET", "/admin/audit-events", None),
+        ],
+    )
     def test_unauthenticated_requests_receive_401(self, api_client, method, path, payload):
         """Unauthenticated requests to protected endpoints return 401 Unauthorized."""
         if method == "GET":
@@ -65,8 +71,12 @@ class TestRBACMatrix:
     # 2. Admin endpoint protection (/admin/users, /admin/audit)
     def test_admin_endpoints_accessible_only_by_admin(self, api_client):
         """Admin endpoints allow ADMIN, but return 403 Forbidden to non-admins."""
-        admin_cookie = _auth_cookie_for("00000000-0000-0000-0000-000000000001", "admin@arthlens.org", Role.ADMIN)
-        entrepreneur_cookie = _auth_cookie_for("00000000-0000-0000-0000-000000000002", "e@arthlens.org", Role.ENTREPRENEUR)
+        admin_cookie = _auth_cookie_for(
+            "00000000-0000-0000-0000-000000000001", "admin@arthlens.org", Role.ADMIN
+        )
+        entrepreneur_cookie = _auth_cookie_for(
+            "00000000-0000-0000-0000-000000000002", "e@arthlens.org", Role.ENTREPRENEUR
+        )
 
         # Admin succeeds
         res_users = api_client.get("/admin/users", cookies=admin_cookie)
@@ -85,10 +95,17 @@ class TestRBACMatrix:
     # 3. Entrepreneur operations on /businesses
     def test_entrepreneur_operations(self, api_client):
         """Entrepreneurs can create and list their own businesses with tenant isolation."""
-        entrepreneur_cookie = _auth_cookie_for("00000000-0000-0000-0000-000000000002", "e@arthlens.org", Role.ENTREPRENEUR)
+        entrepreneur_cookie = _auth_cookie_for(
+            "00000000-0000-0000-0000-000000000002", "e@arthlens.org", Role.ENTREPRENEUR
+        )
 
         # POST /businesses
-        res_biz = api_client.post("/businesses", json={"name": "Katra Bakery", "industry": "Food & Beverage"}, cookies=entrepreneur_cookie, headers=_CSRF_HDR)
+        res_biz = api_client.post(
+            "/businesses",
+            json={"name": "Katra Bakery", "industry": "Food & Beverage"},
+            cookies=entrepreneur_cookie,
+            headers=_CSRF_HDR,
+        )
         assert res_biz.status_code in [200, 201]
 
         res_biz_list = api_client.get("/businesses", cookies=entrepreneur_cookie)
@@ -107,7 +124,9 @@ class TestRBACMatrix:
     # 4. Deny-by-default behavior for undeclared routes
     def test_undeclared_or_unmapped_endpoints_deny_by_default(self, api_client):
         """Any route not explicitly configured in the authorization registry is denied by default."""
-        entrepreneur_cookie = _auth_cookie_for("00000000-0000-0000-0000-000000000002", "e@arthlens.org", Role.ENTREPRENEUR)
+        entrepreneur_cookie = _auth_cookie_for(
+            "00000000-0000-0000-0000-000000000002", "e@arthlens.org", Role.ENTREPRENEUR
+        )
 
         # An undeclared internal or experimental endpoint
         res = api_client.get("/internal/unregistered_endpoint", cookies=entrepreneur_cookie)
@@ -118,9 +137,15 @@ class TestRBACMatrix:
         owner_id = str(uuid.uuid4())
         manager_id = str(uuid.uuid4())
         viewer_id = str(uuid.uuid4())
-        owner_cookie = _auth_cookie_for(owner_id, f"owner-{owner_id[:8]}@arthlens.org", Role.ENTREPRENEUR)
-        manager_cookie = _auth_cookie_for(manager_id, f"manager-{manager_id[:8]}@arthlens.org", Role.ENTREPRENEUR)
-        viewer_cookie = _auth_cookie_for(viewer_id, f"viewer-{viewer_id[:8]}@arthlens.org", Role.ENTREPRENEUR)
+        owner_cookie = _auth_cookie_for(
+            owner_id, f"owner-{owner_id[:8]}@arthlens.org", Role.ENTREPRENEUR
+        )
+        manager_cookie = _auth_cookie_for(
+            manager_id, f"manager-{manager_id[:8]}@arthlens.org", Role.ENTREPRENEUR
+        )
+        viewer_cookie = _auth_cookie_for(
+            viewer_id, f"viewer-{viewer_id[:8]}@arthlens.org", Role.ENTREPRENEUR
+        )
 
         business_response = api_client.post(
             "/businesses",

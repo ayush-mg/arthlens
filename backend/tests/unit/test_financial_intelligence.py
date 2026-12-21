@@ -5,11 +5,10 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Phase 3: Financial Understanding & Analytics (P&L, Cash Flow, Working Capital, Ageing, Break-even, Health Score).
 """
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-import uuid
-import pytest
 
 from backend.arthlens.domain.business import (
     Customer,
@@ -24,10 +23,6 @@ from backend.arthlens.domain.business import (
     Payment,
     PaymentMethod,
     PaymentType,
-    Product,
-    Purchase,
-    PurchaseItem,
-    PurchaseStatus,
     SalesInvoice,
     SalesInvoiceItem,
     StandardAccount,
@@ -42,7 +37,11 @@ class MockSalesInvoiceRepository:
 
     def list_by_business(self, business_id, customer_id=None):
         if customer_id:
-            return [i for i in self._invoices if i.business_id == business_id and i.customer_id == customer_id]
+            return [
+                i
+                for i in self._invoices
+                if i.business_id == business_id and i.customer_id == customer_id
+            ]
         return [i for i in self._invoices if i.business_id == business_id]
 
 
@@ -52,7 +51,11 @@ class MockPurchaseRepository:
 
     def list_by_business(self, business_id, supplier_id=None):
         if supplier_id:
-            return [p for p in self._purchases if p.business_id == business_id and p.supplier_id == supplier_id]
+            return [
+                p
+                for p in self._purchases
+                if p.business_id == business_id and p.supplier_id == supplier_id
+            ]
         return [p for p in self._purchases if p.business_id == business_id]
 
 
@@ -78,15 +81,24 @@ class MockInventoryRepository:
         self._movements = movements or []
 
     def get_balance(self, business_id, product_id):
-        return next((b for b in self._balances if b.business_id == business_id and b.product_id == product_id), None)
+        return next(
+            (
+                b
+                for b in self._balances
+                if b.business_id == business_id and b.product_id == product_id
+            ),
+            None,
+        )
 
     def list_balances(self, business_id):
         return [b for b in self._balances if b.business_id == business_id]
 
     def list_movements(self, business_id, product_id=None):
         return [
-            movement for movement in self._movements
-            if movement.business_id == business_id and (product_id is None or movement.product_id == product_id)
+            movement
+            for movement in self._movements
+            if movement.business_id == business_id
+            and (product_id is None or movement.product_id == product_id)
         ]
 
 
@@ -96,7 +108,9 @@ class MockPaymentRepository:
 
     def list_by_business(self, business_id, party_id=None):
         if party_id:
-            return [p for p in self._payments if p.business_id == business_id and p.party_id == party_id]
+            return [
+                p for p in self._payments if p.business_id == business_id and p.party_id == party_id
+            ]
         return [p for p in self._payments if p.business_id == business_id]
 
 
@@ -119,12 +133,18 @@ class MockJournalRepository:
         self._reference_type = reference_type
 
     def list_by_business(self, business_id, start_date=None, end_date=None):
-        return [SimpleNamespace(
-            lines=self._lines,
-            reference_id=self._reference_id,
-            reference_type=self._reference_type,
-            is_posted=True,
-        )] if self._lines else []
+        return (
+            [
+                SimpleNamespace(
+                    lines=self._lines,
+                    reference_id=self._reference_id,
+                    reference_type=self._reference_type,
+                    is_posted=True,
+                )
+            ]
+            if self._lines
+            else []
+        )
 
 
 def test_profit_and_loss_deterministic_calculation():
@@ -198,26 +218,66 @@ def test_profit_and_loss_deterministic_calculation():
         purchase_repo=MockPurchaseRepository([]),
         customer_repo=MockCustomerRepository([]),
         supplier_repo=MockSupplierRepository([]),
-        inventory_repo=MockInventoryRepository([bal], [InventoryMovement(
-            id=uuid.uuid4(),
-            business_id=biz_id,
-            product_id=prod_id,
-            movement_type=MovementType.SALE,
-            quantity=Decimal("10"),
-            unit_price=Money(500),
-            reference_id=str(inv.id),
-            reason="Sale Invoice INV-001",
-            balance_after=Decimal("40"),
-            cost_basis=Money(300),
-        )]),
+        inventory_repo=MockInventoryRepository(
+            [bal],
+            [
+                InventoryMovement(
+                    id=uuid.uuid4(),
+                    business_id=biz_id,
+                    product_id=prod_id,
+                    movement_type=MovementType.SALE,
+                    quantity=Decimal("10"),
+                    unit_price=Money(500),
+                    reference_id=str(inv.id),
+                    reason="Sale Invoice INV-001",
+                    balance_after=Decimal("40"),
+                    cost_basis=Money(300),
+                )
+            ],
+        ),
         payment_repo=MockPaymentRepository([]),
         income_expense_repo=MockIncomeExpenseRepository([inc], [exp1, exp2]),
-        journal_repo=MockJournalRepository([
-            type("Line", (), {"account_code": StandardAccount.SALES_REVENUE.value, "debit": Money.zero(), "credit": Money(5000)})(),
-            type("Line", (), {"account_code": StandardAccount.COGS.value, "debit": Money(3000), "credit": Money.zero()})(),
-            type("Line", (), {"account_code": StandardAccount.OTHER_INCOME.value, "debit": Money.zero(), "credit": Money(750)})(),
-            type("Line", (), {"account_code": StandardAccount.OPERATING_EXPENSES.value, "debit": Money(2000), "credit": Money.zero()})(),
-        ], reference_id=inv.id),
+        journal_repo=MockJournalRepository(
+            [
+                type(
+                    "Line",
+                    (),
+                    {
+                        "account_code": StandardAccount.SALES_REVENUE.value,
+                        "debit": Money.zero(),
+                        "credit": Money(5000),
+                    },
+                )(),
+                type(
+                    "Line",
+                    (),
+                    {
+                        "account_code": StandardAccount.COGS.value,
+                        "debit": Money(3000),
+                        "credit": Money.zero(),
+                    },
+                )(),
+                type(
+                    "Line",
+                    (),
+                    {
+                        "account_code": StandardAccount.OTHER_INCOME.value,
+                        "debit": Money.zero(),
+                        "credit": Money(750),
+                    },
+                )(),
+                type(
+                    "Line",
+                    (),
+                    {
+                        "account_code": StandardAccount.OPERATING_EXPENSES.value,
+                        "debit": Money(2000),
+                        "credit": Money.zero(),
+                    },
+                )(),
+            ],
+            reference_id=inv.id,
+        ),
     )
 
     pnl = engine.calculate_pnl(biz_id, date(2026, 11, 1), date(2026, 11, 30))
@@ -377,11 +437,38 @@ def test_break_even_and_margin_of_safety():
         inventory_repo=MockInventoryRepository([bal]),
         payment_repo=MockPaymentRepository([]),
         income_expense_repo=MockIncomeExpenseRepository([], [exp]),
-        journal_repo=MockJournalRepository([
-            type("Line", (), {"account_code": StandardAccount.SALES_REVENUE.value, "debit": Money.zero(), "credit": Money(20000)})(),
-            type("Line", (), {"account_code": StandardAccount.COGS.value, "debit": Money(10000), "credit": Money.zero()})(),
-            type("Line", (), {"account_code": StandardAccount.OPERATING_EXPENSES.value, "debit": Money(5000), "credit": Money.zero()})(),
-        ], reference_id=inv.id),
+        journal_repo=MockJournalRepository(
+            [
+                type(
+                    "Line",
+                    (),
+                    {
+                        "account_code": StandardAccount.SALES_REVENUE.value,
+                        "debit": Money.zero(),
+                        "credit": Money(20000),
+                    },
+                )(),
+                type(
+                    "Line",
+                    (),
+                    {
+                        "account_code": StandardAccount.COGS.value,
+                        "debit": Money(10000),
+                        "credit": Money.zero(),
+                    },
+                )(),
+                type(
+                    "Line",
+                    (),
+                    {
+                        "account_code": StandardAccount.OPERATING_EXPENSES.value,
+                        "debit": Money(5000),
+                        "credit": Money.zero(),
+                    },
+                )(),
+            ],
+            reference_id=inv.id,
+        ),
     )
 
     be = engine.calculate_break_even(biz_id, date(2026, 11, 1), date(2026, 11, 30))

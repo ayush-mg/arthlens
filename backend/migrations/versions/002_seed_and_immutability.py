@@ -13,11 +13,11 @@ Resolves:
 2. Implements database-level trigger on quantities to enforce immutability of value
    and kind at the PostgreSQL engine boundary, while permitting quality flag supersession.
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "002_seed_and_immutability"

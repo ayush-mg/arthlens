@@ -31,14 +31,20 @@ def list_admin_users(
     """Retrieve users, assigned roles, and quotas (Admin only)."""
     engine = get_engine()
     with engine.connect() as conn:
-        rows = conn.execute(text("""
+        rows = (
+            conn.execute(
+                text("""
         SELECT u.id, u.email, u.quota_counters, u.created_at,
                COALESCE(array_agg(ur.role_id) FILTER (WHERE ur.role_id IS NOT NULL), '{}') AS roles
         FROM users u
         LEFT JOIN user_roles ur ON u.id = ur.user_id
         GROUP BY u.id, u.email, u.quota_counters, u.created_at
         ORDER BY u.created_at DESC;
-        """)).mappings().all()
+        """)
+            )
+            .mappings()
+            .all()
+        )
 
         return [
             {
@@ -81,14 +87,20 @@ def list_admin_sources(
     """List registered authoritative data sources and snapshot versions."""
     engine = get_engine()
     with engine.connect() as conn:
-        rows = conn.execute(text("""
+        rows = (
+            conn.execute(
+                text("""
         SELECT s.id, s.name, s.description, s.status, s.licence_text, s.max_age_days,
                COUNT(sv.id) AS version_count
         FROM sources s
         LEFT JOIN source_versions sv ON s.id = sv.source_id
         GROUP BY s.id, s.name, s.description, s.status, s.licence_text, s.max_age_days
         ORDER BY s.id;
-        """)).mappings().all()
+        """)
+            )
+            .mappings()
+            .all()
+        )
 
         return [
             {

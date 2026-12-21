@@ -5,9 +5,9 @@ Authoritative Reference: ArthLens Build Handbook v1.0 (Part 11, Part 13.1 P1-6).
 Phase: P1-6 (Authentication, Roles, RBAC, Audit Events and Rate Limiting).
 """
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
-import uuid
 
 import jwt
 from jwt.exceptions import ExpiredSignatureError, InvalidTokenError, PyJWTError
@@ -22,21 +22,25 @@ from backend.arthlens.security.revocation import TokenRevocationStore, get_token
 
 class TokenError(Exception):
     """Base exception for authentication token errors."""
+
     pass
 
 
 class TokenExpiredError(TokenError):
     """Raised when an authentication token has expired."""
+
     pass
 
 
 class TokenInvalidError(TokenError):
     """Raised when token signature, claims, or structure is invalid."""
+
     pass
 
 
 class TokenRevokedError(TokenError):
     """Raised when a token has been explicitly revoked upon logout."""
+
     pass
 
 

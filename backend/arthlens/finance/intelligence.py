@@ -7,28 +7,20 @@ Phase 3: Financial Understanding & Analytics (P&L, Cash Flow, Working Capital, A
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional
-import uuid
 
 from backend.arthlens.domain.business import (
-    Customer,
     ExpenseCategory,
-    ExpenseRecord,
-    IncomeRecord,
-    InventoryBalance,
     InvoiceStatus,
     Money,
-    Payment,
     PaymentMethod,
     PaymentType,
-    Purchase,
     PurchaseStatus,
-    SalesInvoice,
     StandardAccount,
-    Supplier,
 )
 from backend.arthlens.infra.business_repositories import (
     PostgresCustomerRepository,
@@ -91,8 +83,12 @@ class ProfitAndLossStatement:
             "formatted_gross_profit": self.gross_profit.format_inr(),
             "gross_margin_percent": float(self.gross_margin_percent),
             "operating_expenses": {k: float(v.amount) for k, v in self.operating_expenses.items()},
-            "operating_expenses_exact": {k: f"{v.amount:.2f}" for k, v in self.operating_expenses.items()},
-            "formatted_operating_expenses": {k: v.format_inr() for k, v in self.operating_expenses.items()},
+            "operating_expenses_exact": {
+                k: f"{v.amount:.2f}" for k, v in self.operating_expenses.items()
+            },
+            "formatted_operating_expenses": {
+                k: v.format_inr() for k, v in self.operating_expenses.items()
+            },
             "total_operating_expenses": float(self.total_operating_expenses.amount),
             "total_operating_expenses_exact": f"{self.total_operating_expenses.amount:.2f}",
             "formatted_total_operating_expenses": self.total_operating_expenses.format_inr(),
@@ -281,9 +277,15 @@ class BreakEvenAnalysis:
             "contribution_margin_exact": f"{self.contribution_margin.amount:.2f}",
             "formatted_contribution_margin": self.contribution_margin.format_inr(),
             "contribution_margin_ratio": self.contribution_margin_ratio,
-            "break_even_revenue": float(self.break_even_revenue.amount) if self.break_even_revenue else None,
-            "break_even_revenue_exact": f"{self.break_even_revenue.amount:.2f}" if self.break_even_revenue else None,
-            "formatted_break_even_revenue": self.break_even_revenue.format_inr() if self.break_even_revenue else "N/A",
+            "break_even_revenue": float(self.break_even_revenue.amount)
+            if self.break_even_revenue
+            else None,
+            "break_even_revenue_exact": f"{self.break_even_revenue.amount:.2f}"
+            if self.break_even_revenue
+            else None,
+            "formatted_break_even_revenue": self.break_even_revenue.format_inr()
+            if self.break_even_revenue
+            else "N/A",
             "margin_of_safety_percent": self.margin_of_safety_percent,
             "is_profitable": self.is_profitable,
         }
@@ -318,7 +320,11 @@ class HealthScore:
                 "profitability": {"score": self.profitability_score, "max": 20},
                 "solvency": {"score": self.solvency_score, "max": 20},
                 "efficiency": {"score": self.efficiency_score, "max": 20},
-                "cash_runway": {"score": self.cash_runway_score, "max": 20, "months": self.cash_runway_months},
+                "cash_runway": {
+                    "score": self.cash_runway_score,
+                    "max": 20,
+                    "months": self.cash_runway_months,
+                },
             },
             "key_strengths": self.key_strengths,
             "identified_risks": self.identified_risks,
@@ -368,20 +374,28 @@ class FinancialIntelligenceEngine:
         """Computes P&L from dated journal postings, with source coverage warnings."""
         invoices = self.invoice_repo.list_by_business(business_id)
         period_invoices = [inv for inv in invoices if start_date <= inv.invoice_date <= end_date]
-        entries = self.journal_repo.list_by_business(business_id, start_date=start_date, end_date=end_date)
+        entries = self.journal_repo.list_by_business(
+            business_id, start_date=start_date, end_date=end_date
+        )
         account_net: Dict[str, Decimal] = {}
         for entry in entries:
             if not getattr(entry, "is_posted", True):
                 continue
             for line in entry.lines:
-                account_net[line.account_code] = account_net.get(line.account_code, Decimal("0")) + line.credit.amount - line.debit.amount
+                account_net[line.account_code] = (
+                    account_net.get(line.account_code, Decimal("0"))
+                    + line.credit.amount
+                    - line.debit.amount
+                )
         warnings: List[str] = []
 
         # Revenue, returns, and COGS are read from the posted ledger so cancellations
         # and returns affect the accounting date on which their journal was posted.
         gross_sales = Money(account_net.get(StandardAccount.SALES_REVENUE.value, Decimal("0")))
         sales_returns = Money(-account_net.get(StandardAccount.SALES_RETURNS.value, Decimal("0")))
-        incomes = self.income_expense_repo.list_income(business_id, start_date=start_date, end_date=end_date)
+        incomes = self.income_expense_repo.list_income(
+            business_id, start_date=start_date, end_date=end_date
+        )
         recorded_income = sum((inc.amount for inc in incomes), Money.zero())
         has_income_postings = any(
             line.account_code == StandardAccount.OTHER_INCOME.value
@@ -391,20 +405,29 @@ class FinancialIntelligenceEngine:
         ledger_income = Money(account_net.get(StandardAccount.OTHER_INCOME.value, Decimal("0")))
         inventory_gains = Money(account_net.get(StandardAccount.INVENTORY_GAIN.value, Decimal("0")))
         if has_income_postings and ledger_income != recorded_income:
-            warnings.append("Posted other-income journals do not reconcile to the income records for this period.")
-        direct_income = (ledger_income if has_income_postings else recorded_income) + inventory_gains
+            warnings.append(
+                "Posted other-income journals do not reconcile to the income records for this period."
+            )
+        direct_income = (
+            ledger_income if has_income_postings else recorded_income
+        ) + inventory_gains
         net_sales = gross_sales - sales_returns
         total_revenue = net_sales + direct_income
 
         cost_of_goods_sold = Money(-account_net.get(StandardAccount.COGS.value, Decimal("0")))
         gross_profit = net_sales - cost_of_goods_sold
         gross_margin_pct = (
-            (gross_profit.amount / net_sales.amount * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            if net_sales.amount > 0 else Decimal("0.00")
+            (gross_profit.amount / net_sales.amount * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if net_sales.amount > 0
+            else Decimal("0.00")
         )
 
         # Operating expenses by category
-        expenses = self.income_expense_repo.list_expenses(business_id, start_date=start_date, end_date=end_date)
+        expenses = self.income_expense_repo.list_expenses(
+            business_id, start_date=start_date, end_date=end_date
+        )
         category_totals: Dict[str, Money] = {}
         for exp in expenses:
             cat_name = exp.category.value
@@ -416,32 +439,43 @@ class FinancialIntelligenceEngine:
         )
         record_opex = sum(category_totals.values(), Money.zero())
         has_expense_postings = any(
-            line.account_code in (StandardAccount.OPERATING_EXPENSES.value, StandardAccount.INVENTORY_LOSS.value)
+            line.account_code
+            in (StandardAccount.OPERATING_EXPENSES.value, StandardAccount.INVENTORY_LOSS.value)
             for entry in entries
             for line in entry.lines
         )
-        ledger_expense_records = Money(-account_net.get(StandardAccount.OPERATING_EXPENSES.value, Decimal("0")))
+        ledger_expense_records = Money(
+            -account_net.get(StandardAccount.OPERATING_EXPENSES.value, Decimal("0"))
+        )
         total_opex = ledger_opex if has_expense_postings else record_opex
         if (
-            any(line.account_code == StandardAccount.OPERATING_EXPENSES.value for entry in entries for line in entry.lines)
+            any(
+                line.account_code == StandardAccount.OPERATING_EXPENSES.value
+                for entry in entries
+                for line in entry.lines
+            )
             and ledger_expense_records != record_opex
         ):
-            warnings.append("Posted operating expense journals do not reconcile to the expense records for this period.")
+            warnings.append(
+                "Posted operating expense journals do not reconcile to the expense records for this period."
+            )
 
         # Pre-cost-basis sales cannot be safely reversed or reconstructed from
         # today's stock average. Surface those legacy gaps in the report.
-        period_invoice_ids = {str(inv.id) for inv in period_invoices}
         movement_rows = self.inventory_repo.list_movements(business_id)
         unresolved_cost_rows = [
-            movement for movement in movement_rows
+            movement
+            for movement in movement_rows
             if getattr(movement, "cost_reconciliation_status", "VERIFIED") != "VERIFIED"
         ]
         unreconciled_count = sum(
-            1 for movement in movement_rows
+            1
+            for movement in movement_rows
             if getattr(movement, "cost_reconciliation_status", "VERIFIED") == "UNRECONCILED"
         )
         conflicting_count = sum(
-            1 for movement in movement_rows
+            1
+            for movement in movement_rows
             if getattr(movement, "cost_reconciliation_status", "VERIFIED") == "CONFLICTING"
         )
         if unresolved_cost_rows:
@@ -450,32 +484,43 @@ class FinancialIntelligenceEngine:
             )
         verified_count = len(movement_rows) - len(unresolved_cost_rows)
         completeness = (
-            (Decimal(verified_count) / Decimal(len(movement_rows)) * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            if movement_rows else Decimal("100.00")
+            (Decimal(verified_count) / Decimal(len(movement_rows)) * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if movement_rows
+            else Decimal("100.00")
         )
         posted_cogs_refs = {
             str(getattr(entry, "reference_id"))
             for entry in entries
-            if getattr(entry, "reference_type", None) == "INVOICE_COGS" and getattr(entry, "reference_id", None) is not None
+            if getattr(entry, "reference_type", None) == "INVOICE_COGS"
+            and getattr(entry, "reference_id", None) is not None
         }
         for inv in period_invoices:
             product_quantities: Dict[uuid.UUID, Decimal] = {}
             for item in inv.items:
                 if item.product_id:
-                    product_quantities[item.product_id] = product_quantities.get(item.product_id, Decimal("0")) + item.quantity
+                    product_quantities[item.product_id] = (
+                        product_quantities.get(item.product_id, Decimal("0")) + item.quantity
+                    )
             for product_id, expected_quantity in product_quantities.items():
                 sale_rows = [
-                    movement for movement in movement_rows
+                    movement
+                    for movement in movement_rows
                     if movement.reference_id == str(inv.id)
                     and movement.product_id == product_id
                     and movement.movement_type.value == "SALE"
                 ]
                 if (
                     not sale_rows
-                    or sum((movement.quantity for movement in sale_rows), Decimal("0")) != expected_quantity
+                    or sum((movement.quantity for movement in sale_rows), Decimal("0"))
+                    != expected_quantity
                     or any(movement.cost_basis is None for movement in sale_rows)
                     or (
-                        any(movement.cost_basis and movement.cost_basis > Money.zero() for movement in sale_rows)
+                        any(
+                            movement.cost_basis and movement.cost_basis > Money.zero()
+                            for movement in sale_rows
+                        )
                         and str(inv.id) not in posted_cogs_refs
                     )
                 ):
@@ -485,22 +530,29 @@ class FinancialIntelligenceEngine:
                     break
         operating_profit = gross_profit + direct_income - total_opex
         operating_margin_pct = (
-            (operating_profit.amount / total_revenue.amount * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            if total_revenue.amount > 0 else Decimal("0.00")
+            (operating_profit.amount / total_revenue.amount * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if total_revenue.amount > 0
+            else Decimal("0.00")
         )
 
         net_profit = operating_profit
         net_margin_pct = (
-            (net_profit.amount / total_revenue.amount * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            if total_revenue.amount > 0 else Decimal("0.00")
+            (net_profit.amount / total_revenue.amount * Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if total_revenue.amount > 0
+            else Decimal("0.00")
         )
 
         period_movements = [
-            movement for movement in movement_rows
+            movement
+            for movement in movement_rows
             if start_date <= movement.created_at.date() <= end_date
         ]
         source_timestamps = [
-            item.created_at
+            getattr(item, "created_at")
             for item in [*period_invoices, *incomes, *expenses, *entries, *period_movements]
             if getattr(item, "created_at", None) is not None
         ]
@@ -508,8 +560,16 @@ class FinancialIntelligenceEngine:
             "date_range": {"start": start_date.isoformat(), "end": end_date.isoformat()},
             "calculated_at": datetime.now(timezone.utc).isoformat(),
             "latest_source_record_at": (
-                max(source_timestamps, key=lambda value: value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)).isoformat()
-                if source_timestamps else None
+                max(
+                    source_timestamps,
+                    key=lambda value: (
+                        value.replace(tzinfo=timezone.utc)
+                        if value.tzinfo is None
+                        else value.astimezone(timezone.utc)
+                    ),
+                ).isoformat()
+                if source_timestamps
+                else None
             ),
             "source_table_counts": {
                 "sales_invoices": len(period_invoices),
@@ -583,20 +643,35 @@ class FinancialIntelligenceEngine:
         payments = self.payment_repo.list_by_business(business_id)
         period_payments = [p for p in payments if start_date <= p.payment_date <= end_date]
 
-        incomes = self.income_expense_repo.list_income(business_id, start_date=start_date, end_date=end_date)
-        expenses = self.income_expense_repo.list_expenses(business_id, start_date=start_date, end_date=end_date)
+        incomes = self.income_expense_repo.list_income(
+            business_id, start_date=start_date, end_date=end_date
+        )
+        expenses = self.income_expense_repo.list_expenses(
+            business_id, start_date=start_date, end_date=end_date
+        )
 
         # Operating inflows: customer payments + direct income
         operating_inflows = sum(
-            (p.amount for p in period_payments if p.payment_type == PaymentType.RECEIVED and p.reference_type != "LOAN"),
+            (
+                p.amount
+                for p in period_payments
+                if p.payment_type == PaymentType.RECEIVED and p.reference_type != "LOAN"
+            ),
             Money.zero(),
         ) + sum((inc.amount for inc in incomes), Money.zero())
 
         # Operating outflows: supplier payments for goods + opex expenses
         operating_outflows = sum(
-            (p.amount for p in period_payments if p.payment_type == PaymentType.PAID and p.reference_type != "CAPEX"),
+            (
+                p.amount
+                for p in period_payments
+                if p.payment_type == PaymentType.PAID and p.reference_type != "CAPEX"
+            ),
             Money.zero(),
-        ) + sum((exp.amount for exp in expenses if exp.category != ExpenseCategory.CAPITAL), Money.zero())
+        ) + sum(
+            (exp.amount for exp in expenses if exp.category != ExpenseCategory.CAPITAL),
+            Money.zero(),
+        )
 
         net_operating = operating_inflows - operating_outflows
 
@@ -609,11 +684,19 @@ class FinancialIntelligenceEngine:
 
         # Financing: loans / equity
         financing_inflows = sum(
-            (p.amount for p in period_payments if p.payment_type == PaymentType.RECEIVED and p.reference_type == "LOAN"),
+            (
+                p.amount
+                for p in period_payments
+                if p.payment_type == PaymentType.RECEIVED and p.reference_type == "LOAN"
+            ),
             Money.zero(),
         )
         financing_outflows = sum(
-            (p.amount for p in period_payments if p.payment_type == PaymentType.PAID and p.reference_type == "LOAN_REPAYMENT"),
+            (
+                p.amount
+                for p in period_payments
+                if p.payment_type == PaymentType.PAID and p.reference_type == "LOAN_REPAYMENT"
+            ),
             Money.zero(),
         )
         net_financing = financing_inflows - financing_outflows
@@ -708,7 +791,9 @@ class FinancialIntelligenceEngine:
 
         # Receivables
         customers = self.customer_repo.list_by_business(business_id)
-        receivables = sum((c.current_balance for c in customers if c.current_balance.is_positive()), Money.zero())
+        receivables = sum(
+            (c.current_balance for c in customers if c.current_balance.is_positive()), Money.zero()
+        )
 
         # Inventory
         balances = self.inventory_repo.list_balances(business_id)
@@ -718,7 +803,9 @@ class FinancialIntelligenceEngine:
 
         # Payables
         suppliers = self.supplier_repo.list_by_business(business_id)
-        payables = sum((s.current_balance for s in suppliers if s.current_balance.is_positive()), Money.zero())
+        payables = sum(
+            (s.current_balance for s in suppliers if s.current_balance.is_positive()), Money.zero()
+        )
         other_liabilities = Money.zero()
         total_liabilities = payables + other_liabilities
 
@@ -760,7 +847,12 @@ class FinancialIntelligenceEngine:
         """Aggregates unpaid customer invoices into 0-30, 31-60, 61-90, and 90+ day overdue buckets."""
         ref_date = as_of_date or date.today()
         invoices = self.invoice_repo.list_by_business(business_id)
-        unpaid = [inv for inv in invoices if inv.status in (InvoiceStatus.ISSUED, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.OVERDUE)]
+        unpaid = [
+            inv
+            for inv in invoices
+            if inv.status
+            in (InvoiceStatus.ISSUED, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.OVERDUE)
+        ]
 
         b0_30 = Decimal("0.00")
         b31_60 = Decimal("0.00")
@@ -809,7 +901,12 @@ class FinancialIntelligenceEngine:
         """Aggregates unpaid supplier bills into ageing buckets."""
         ref_date = as_of_date or date.today()
         purchases = self.purchase_repo.list_by_business(business_id)
-        unpaid = [p for p in purchases if p.status in (PurchaseStatus.PENDING, PurchaseStatus.PARTIALLY_PAID, PurchaseStatus.OVERDUE)]
+        unpaid = [
+            p
+            for p in purchases
+            if p.status
+            in (PurchaseStatus.PENDING, PurchaseStatus.PARTIALLY_PAID, PurchaseStatus.OVERDUE)
+        ]
 
         b0_30 = Decimal("0.00")
         b31_60 = Decimal("0.00")
@@ -874,7 +971,9 @@ class FinancialIntelligenceEngine:
         be_rev = None
         mos_pct = None
         if cm_ratio > 0:
-            be_amt = (fixed_costs.amount / Decimal(str(cm_ratio))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            be_amt = (fixed_costs.amount / Decimal(str(cm_ratio))).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
             be_rev = Money(be_amt)
             if total_rev.amount > 0:
                 mos = float((total_rev.amount - be_rev.amount) / total_rev.amount * Decimal("100"))
@@ -930,7 +1029,9 @@ class FinancialIntelligenceEngine:
                 cash_runway_score=0,
                 cash_runway_months=0.0,
                 key_strengths=[],
-                identified_risks=["Workspace is newly established with zero recorded commercial trading activity."],
+                identified_risks=[
+                    "Workspace is newly established with zero recorded commercial trading activity."
+                ],
                 data_completeness_score=Decimal("100.00"),
                 unreconciled_inventory_movement_count=0,
                 conflicting_inventory_movement_count=0,
@@ -995,13 +1096,19 @@ class FinancialIntelligenceEngine:
             risks.append("Chronic debt collection delays: >35% of receivables exceed 90 days")
 
         # 5. Cash Runway Pillar (0-20)
-        monthly_opex = float(pnl.total_operating_expenses.amount) / 3.0 if pnl.total_operating_expenses.amount > 0 else 1.0
+        monthly_opex = (
+            float(pnl.total_operating_expenses.amount) / 3.0
+            if pnl.total_operating_expenses.amount > 0
+            else 1.0
+        )
         available_liquidity = float(wc.cash_and_bank.amount)
         runway_months = round(max(0.0, available_liquidity / monthly_opex), 1)
 
         if runway_months >= 6.0:
             runway_score = 20
-            strengths.append(f"Substantial cash runway of {runway_months} months of operational expenses")
+            strengths.append(
+                f"Substantial cash runway of {runway_months} months of operational expenses"
+            )
         elif runway_months >= 3.0:
             runway_score = 16
             strengths.append(f"Adequate cash runway of {runway_months} months")

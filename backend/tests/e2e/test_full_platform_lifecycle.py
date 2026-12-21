@@ -1,7 +1,7 @@
 """End-to-end workspace journey across operations, analysis, planning, and reporting."""
 
-from datetime import date, timedelta
 import uuid
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,12 +21,14 @@ def client():
 @pytest.fixture
 def auth_headers():
     email = f"lifecycle_{uuid.uuid4().hex[:10]}@arthlens.test"
-    user_id = PostgresUserRepository().save({
-        "email": email,
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = PostgresUserRepository().save(
+        {
+            "email": email,
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(str(user_id), email, [Role.ENTREPRENEUR.value])
     return {"Authorization": f"Bearer {token}"}
 
@@ -125,13 +127,15 @@ def test_workspace_operations_reconcile_costs_and_complete_analysis_lifecycle(cl
                 "bill_number": f"BILL-{uuid.uuid4().hex[:8]}",
                 "purchase_date": today.isoformat(),
                 "due_date": (today + timedelta(days=30)).isoformat(),
-                "items": [{
-                    "product_id": product["id"],
-                    "description": "Component procurement",
-                    "quantity": 10,
-                    "unit": "pcs",
-                    "unit_price": 40,
-                }],
+                "items": [
+                    {
+                        "product_id": product["id"],
+                        "description": "Component procurement",
+                        "quantity": 10,
+                        "unit": "pcs",
+                        "unit_price": 40,
+                    }
+                ],
                 "tax_amount": 0,
             },
             headers=auth_headers,
@@ -148,13 +152,15 @@ def test_workspace_operations_reconcile_costs_and_complete_analysis_lifecycle(cl
                 "invoice_number": f"SALE-{uuid.uuid4().hex[:8]}",
                 "invoice_date": today.isoformat(),
                 "due_date": (today + timedelta(days=30)).isoformat(),
-                "items": [{
-                    "product_id": product["id"],
-                    "description": "Component sale",
-                    "quantity": 4,
-                    "unit": "pcs",
-                    "unit_price": 100,
-                }],
+                "items": [
+                    {
+                        "product_id": product["id"],
+                        "description": "Component sale",
+                        "quantity": 4,
+                        "unit": "pcs",
+                        "unit_price": 100,
+                    }
+                ],
                 "tax_amount": 0,
             },
             headers=auth_headers,
@@ -168,11 +174,13 @@ def test_workspace_operations_reconcile_costs_and_complete_analysis_lifecycle(cl
                 "invoice_id": invoice["id"],
                 "return_date": today.isoformat(),
                 "reason": "One item returned for inspection",
-                "items": [{
-                    "product_id": product["id"],
-                    "quantity": 1,
-                    "unit_price": 100,
-                }],
+                "items": [
+                    {
+                        "product_id": product["id"],
+                        "quantity": 1,
+                        "unit_price": 100,
+                    }
+                ],
             },
             headers=auth_headers,
         ),
@@ -202,7 +210,8 @@ def test_workspace_operations_reconcile_costs_and_complete_analysis_lifecycle(cl
     )
     assert unreconciled["unreconciled_movement_count"] >= 1
     opening_movement = next(
-        movement for movement in unreconciled["movements"]
+        movement
+        for movement in unreconciled["movements"]
         if movement["reference_id"] == "LIFECYCLE-OPENING"
     )
     reconciliation = _assert_response(
@@ -210,11 +219,13 @@ def test_workspace_operations_reconcile_costs_and_complete_analysis_lifecycle(cl
             f"/businesses/{business_id}/inventory/reconcile-costs",
             json={
                 "mode": "MANUAL_ATTESTATION",
-                "overrides": [{
-                    "movement_id": opening_movement["movement_id"],
-                    "unit_cost": 30,
-                    "note": "Owner confirmed the documented opening count cost.",
-                }],
+                "overrides": [
+                    {
+                        "movement_id": opening_movement["movement_id"],
+                        "unit_cost": 30,
+                        "note": "Owner confirmed the documented opening count cost.",
+                    }
+                ],
             },
             headers=auth_headers,
         ),
@@ -289,7 +300,11 @@ def test_workspace_operations_reconcile_costs_and_complete_analysis_lifecycle(cl
     scenario = _assert_response(
         client.post(
             f"/businesses/{business_id}/scenarios",
-            json={"name": "Lifecycle baseline", "description": "Replay verification", "assumptions": assumptions},
+            json={
+                "name": "Lifecycle baseline",
+                "description": "Replay verification",
+                "assumptions": assumptions,
+            },
             headers=auth_headers,
         ),
         200,

@@ -25,7 +25,7 @@ def _to_uuid(val: Union[str, uuid.UUID]) -> uuid.UUID:
         return val
     try:
         return uuid.UUID(str(val))
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return uuid.uuid5(uuid.NAMESPACE_DNS, str(val))
 
 
@@ -82,7 +82,12 @@ class PostgresUserRepository(UserRepository):
                 existing.email = user_data["email"]
                 existing.password_hash = user_data["password_hash"]
                 existing.quota_counters = user_data.get("quota_counters", {})
-                for field in ("email_verified", "google_sub", "auth_provider", "two_factor_enabled"):
+                for field in (
+                    "email_verified",
+                    "google_sub",
+                    "auth_provider",
+                    "two_factor_enabled",
+                ):
                     if field in user_data:
                         setattr(existing, field, user_data[field])
             else:
@@ -147,7 +152,9 @@ class PostgresUserRepository(UserRepository):
                 "two_factor_enabled": model.two_factor_enabled,
             }
 
-    def update_unverified_user(self, email: str, password_hash: str, full_name: str) -> Optional[str]:
+    def update_unverified_user(
+        self, email: str, password_hash: str, full_name: str
+    ) -> Optional[str]:
         """Refresh credentials for a pending account without touching verified users."""
         with self._get_session() as session:
             model = session.execute(
@@ -175,15 +182,23 @@ class PostgresUserRepository(UserRepository):
 
     def get_by_google_sub(self, google_sub: str) -> Optional[Dict[str, Any]]:
         with self._get_session() as session:
-            model = session.execute(select(UserModel).where(UserModel.google_sub == google_sub)).scalar_one_or_none()
+            model = session.execute(
+                select(UserModel).where(UserModel.google_sub == google_sub)
+            ).scalar_one_or_none()
             if model is None:
                 return None
             roles = [role.id for role in (model.roles or [])]
             return {
-                "id": str(model.id), "email": model.email, "password_hash": model.password_hash,
-                "quota_counters": model.quota_counters, "roles": roles, "created_at": model.created_at,
-                "email_verified": model.email_verified, "google_sub": model.google_sub,
-                "auth_provider": model.auth_provider, "two_factor_enabled": model.two_factor_enabled,
+                "id": str(model.id),
+                "email": model.email,
+                "password_hash": model.password_hash,
+                "quota_counters": model.quota_counters,
+                "roles": roles,
+                "created_at": model.created_at,
+                "email_verified": model.email_verified,
+                "google_sub": model.google_sub,
+                "auth_provider": model.auth_provider,
+                "two_factor_enabled": model.two_factor_enabled,
             }
 
     def link_google_identity(self, user_id: Union[str, uuid.UUID], google_sub: str) -> bool:
@@ -261,7 +276,9 @@ class PostgresUserRepository(UserRepository):
                 raise KeyError(f"User {user_id} not found.")
             counters = dict(model.quota_counters or {})
             counters["runs_today"] = max(0, counters.get("runs_today", 0) - runs)
-            counters["cost_today"] = max(0.0, round(float(counters.get("cost_today", 0.0)) - cost, 4))
+            counters["cost_today"] = max(
+                0.0, round(float(counters.get("cost_today", 0.0)) - cost, 4)
+            )
             model.quota_counters = counters
             session.commit()
             return counters
@@ -358,9 +375,13 @@ class PostgresUserRepository(UserRepository):
         new_password_hash: str,
     ) -> Optional[Dict[str, Any]]:
         with self._get_session() as session:
-            stmt = select(UserModel).where(
-                UserModel.quota_counters["password_reset"]["token_hash"].astext == token_hash
-            ).with_for_update()
+            stmt = (
+                select(UserModel)
+                .where(
+                    UserModel.quota_counters["password_reset"]["token_hash"].astext == token_hash
+                )
+                .with_for_update()
+            )
             model = session.execute(stmt).scalar_one_or_none()
             if not model:
                 return None

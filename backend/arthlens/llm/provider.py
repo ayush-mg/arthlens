@@ -54,13 +54,16 @@ class CredentialFirewall:
         sanitized = re.sub(r"AIza[a-zA-Z0-9_-]{30,}", "[REDACTED_API_KEY]", sanitized)
         sanitized = re.sub(r"AQ\.[a-zA-Z0-9_-]{30,}", "[REDACTED_API_KEY]", sanitized)
         sanitized = re.sub(r"sk-[a-zA-Z0-9_-]{20,}", "[REDACTED_API_KEY]", sanitized)
-        sanitized = re.sub(r"(?i)(key|api_key|apiKey)=([a-zA-Z0-9_\.-]+)", r"\1=[REDACTED_API_KEY]", sanitized)
+        sanitized = re.sub(
+            r"(?i)(key|api_key|apiKey)=([a-zA-Z0-9_\.-]+)", r"\1=[REDACTED_API_KEY]", sanitized
+        )
         sanitized = re.sub(r"(Bearer\s+)[a-zA-Z0-9_\-\.]{20,}", r"\1[REDACTED_TOKEN]", sanitized)
         return sanitized
 
 
 class ProviderAttribution(BaseModel):
     """Explicit attribution and fallback telemetry for AI generation tasks."""
+
     configured_provider: str
     actual_provider: str
     model: str
@@ -129,7 +132,6 @@ class DeterministicStructuredLLMClient(ILLMClient):
 
         if any(w in lowered for w in ("oven", "machine", "machinery", "equipment", "purchase")):
             intent = "EQUIPMENT_PURCHASE_EVALUATION"
-            cost = merged.get("machine_cost") or merged.get("cost_amount")
 
             missing_critical = []
             follow_ups = []
@@ -154,40 +156,84 @@ class DeterministicStructuredLLMClient(ILLMClient):
                 if p_key == "machine_cost":
                     continue
                 if merged.get(p_key) is not None:
-                    extracted_params[p_key] = int(merged[p_key]) if p_key == "loan_tenure_months" else float(merged[p_key])
+                    extracted_params[p_key] = (
+                        int(merged[p_key])
+                        if p_key == "loan_tenure_months"
+                        else float(merged[p_key])
+                    )
                 else:
                     missing_critical.append(p_key)
                     follow_ups.append(f"What is your {parameter_labels[p_key]}?")
             if supplied_cost is None:
                 missing_critical.insert(0, "machine_cost")
-                follow_ups.insert(0, "What is the total purchase price or quotation for this equipment?")
+                follow_ups.insert(
+                    0, "What is the total purchase price or quotation for this equipment?"
+                )
 
             # A loan amount can be derived exactly from two explicitly supplied amounts.
-            if "loan_amount" not in extracted_params and "machine_cost" in extracted_params and "down_payment" in extracted_params:
-                extracted_params["loan_amount"] = extracted_params["machine_cost"] - extracted_params["down_payment"]
+            if (
+                "loan_amount" not in extracted_params
+                and "machine_cost" in extracted_params
+                and "down_payment" in extracted_params
+            ):
+                extracted_params["loan_amount"] = (
+                    extracted_params["machine_cost"] - extracted_params["down_payment"]
+                )
                 missing_critical.remove("loan_amount")
-                follow_ups.pop(next(i for i, q in enumerate(follow_ups) if parameter_labels["loan_amount"] in q))
+                follow_ups.pop(
+                    next(
+                        i for i, q in enumerate(follow_ups) if parameter_labels["loan_amount"] in q
+                    )
+                )
 
             plan = [
-                {"step_number": 1, "title": "Inspect Live Cash Position & Liquidity", "tool_name": "get_cash_position", "arguments": {}},
-                {"step_number": 2, "title": "Inspect Working Capital & Solvency", "tool_name": "get_working_capital", "arguments": {}},
-                {"step_number": 3, "title": "Audit Data Gaps for Machinery Purchase", "tool_name": "identify_data_gaps", "arguments": {"decision_model": "MACHINE_OR_EQUIPMENT_PURCHASE", "supplied_inputs": extracted_params}},
+                {
+                    "step_number": 1,
+                    "title": "Inspect Live Cash Position & Liquidity",
+                    "tool_name": "get_cash_position",
+                    "arguments": {},
+                },
+                {
+                    "step_number": 2,
+                    "title": "Inspect Working Capital & Solvency",
+                    "tool_name": "get_working_capital",
+                    "arguments": {},
+                },
+                {
+                    "step_number": 3,
+                    "title": "Audit Data Gaps for Machinery Purchase",
+                    "tool_name": "identify_data_gaps",
+                    "arguments": {
+                        "decision_model": "MACHINE_OR_EQUIPMENT_PURCHASE",
+                        "supplied_inputs": extracted_params,
+                    },
+                },
             ]
 
             # Only run speculative evaluation if critical parameters are actually available
             if not missing_critical:
-                plan.append({
-                    "step_number": 4,
-                    "title": "Evaluate Machinery Procurement Decision Model",
-                    "tool_name": "evaluate_decision_model",
-                    "arguments": {"model_id": "MACHINE_OR_EQUIPMENT_PURCHASE", "inputs": extracted_params},
-                })
-                plan.append({
-                    "step_number": 5,
-                    "title": "Execute Monte Carlo Risk Simulation",
-                    "tool_name": "run_risk_simulation",
-                    "arguments": {"model_id": "MACHINE_OR_EQUIPMENT_PURCHASE", "inputs": extracted_params},
-                })
+                plan.append(
+                    {
+                        "step_number": 4,
+                        "title": "Evaluate Machinery Procurement Decision Model",
+                        "tool_name": "evaluate_decision_model",
+                        "arguments": {
+                            "model_id": "MACHINE_OR_EQUIPMENT_PURCHASE",
+                            "inputs": extracted_params,
+                        },
+                    }
+                )
+                plan.append(
+                    {
+                        "step_number": 5,
+                        "title": "Execute Monte Carlo Risk Simulation",
+                        "tool_name": "run_risk_simulation",
+                        "arguments": {
+                            "model_id": "MACHINE_OR_EQUIPMENT_PURCHASE",
+                            "inputs": extracted_params,
+                        },
+                    }
+                )
 
             data = {
                 "intent": intent,
@@ -196,15 +242,36 @@ class DeterministicStructuredLLMClient(ILLMClient):
                 "missing_critical_inputs": missing_critical,
                 "follow_up_questions": follow_ups,
             }
-        elif any(w in lowered for w in ("expand", "expansion", "branch", "facility", "open", "factory", "operations")):
+        elif any(
+            w in lowered
+            for w in ("expand", "expansion", "branch", "facility", "open", "factory", "operations")
+        ):
             intent = "BUSINESS_EXPANSION_EVALUATION"
             data = {
                 "intent": intent,
                 "extracted_parameters": {},
                 "plan": [
-                    {"step_number": 1, "title": "Inspect Live Cash Position", "tool_name": "get_cash_position", "arguments": {}},
-                    {"step_number": 2, "title": "Inspect Working Capital & Solvency", "tool_name": "get_working_capital", "arguments": {}},
-                    {"step_number": 3, "title": "Audit Expansion Data Gaps", "tool_name": "identify_data_gaps", "arguments": {"decision_model": "BUSINESS_EXPANSION", "supplied_inputs": {}}},
+                    {
+                        "step_number": 1,
+                        "title": "Inspect Live Cash Position",
+                        "tool_name": "get_cash_position",
+                        "arguments": {},
+                    },
+                    {
+                        "step_number": 2,
+                        "title": "Inspect Working Capital & Solvency",
+                        "tool_name": "get_working_capital",
+                        "arguments": {},
+                    },
+                    {
+                        "step_number": 3,
+                        "title": "Audit Expansion Data Gaps",
+                        "tool_name": "identify_data_gaps",
+                        "arguments": {
+                            "decision_model": "BUSINESS_EXPANSION",
+                            "supplied_inputs": {},
+                        },
+                    },
                 ],
                 "missing_critical_inputs": ["expansion_budget", "projected_monthly_revenue"],
                 "follow_up_questions": [
@@ -218,8 +285,18 @@ class DeterministicStructuredLLMClient(ILLMClient):
                 "intent": intent,
                 "extracted_parameters": {},
                 "plan": [
-                    {"step_number": 1, "title": "Inspect Live Cash Position", "tool_name": "get_cash_position", "arguments": {}},
-                    {"step_number": 2, "title": "Evaluate 5-Pillar Health Score", "tool_name": "get_business_health", "arguments": {}},
+                    {
+                        "step_number": 1,
+                        "title": "Inspect Live Cash Position",
+                        "tool_name": "get_cash_position",
+                        "arguments": {},
+                    },
+                    {
+                        "step_number": 2,
+                        "title": "Evaluate 5-Pillar Health Score",
+                        "tool_name": "get_business_health",
+                        "arguments": {},
+                    },
                 ],
                 "missing_critical_inputs": [],
                 "follow_up_questions": [],
@@ -230,8 +307,18 @@ class DeterministicStructuredLLMClient(ILLMClient):
                 "intent": intent,
                 "extracted_parameters": {},
                 "plan": [
-                    {"step_number": 1, "title": "Inspect Live Cash Position", "tool_name": "get_cash_position", "arguments": {}},
-                    {"step_number": 2, "title": "Calculate Profit & Loss Statement", "tool_name": "get_profit_and_loss", "arguments": {}},
+                    {
+                        "step_number": 1,
+                        "title": "Inspect Live Cash Position",
+                        "tool_name": "get_cash_position",
+                        "arguments": {},
+                    },
+                    {
+                        "step_number": 2,
+                        "title": "Calculate Profit & Loss Statement",
+                        "tool_name": "get_profit_and_loss",
+                        "arguments": {},
+                    },
                 ],
                 "missing_critical_inputs": [],
                 "follow_up_questions": [],
@@ -239,7 +326,8 @@ class DeterministicStructuredLLMClient(ILLMClient):
         return schema.model_validate(data)
 
     def _handle_business_copilot_synthesis(self, prompt: str, schema: Type[_T]) -> _T:
-        if "INSUFFICIENT_INFORMATION" in prompt or "FOLLOW_UP_QUESTIONS:\n[\"" in prompt:
+        outcome: Optional[str]
+        if "INSUFFICIENT_INFORMATION" in prompt or 'FOLLOW_UP_QUESTIONS:\n["' in prompt:
             outcome = "INSUFFICIENT_INFORMATION"
             synthesis = (
                 "Critical operational and financial figures are missing to evaluate this decision. "
@@ -267,9 +355,14 @@ class DeterministicStructuredLLMClient(ILLMClient):
         elif "loan" in lowered and any(term in lowered for term in ("schedule", "repay", "emi")):
             intent = "calculate loan repayment schedule"
             required_slots = [
-                "principal", "rate", "term", "moratorium.months",
-                "moratorium.interest_treatment", "subsidy_params.amount",
-                "subsidy_params.treatment", "subsidy_params.release_month",
+                "principal",
+                "rate",
+                "term",
+                "moratorium.months",
+                "moratorium.interest_treatment",
+                "subsidy_params.amount",
+                "subsidy_params.treatment",
+                "subsidy_params.release_month",
             ]
         elif "spatial demand" in lowered or "allocate demand" in lowered:
             intent = "spatial demand allocation"
@@ -296,7 +389,14 @@ class DeterministicStructuredLLMClient(ILLMClient):
                 "variable_cost": _required_value(slots, "variable_cost"),
                 "fixed_costs": _required_value(slots, "fixed_costs"),
             }
-            steps = [{"step_id": "break_even", "tool_name": "calculate_break_even", "tool_input": tool_input, "depends_on": []}]
+            steps = [
+                {
+                    "step_id": "break_even",
+                    "tool_name": "calculate_break_even",
+                    "tool_input": tool_input,
+                    "depends_on": [],
+                }
+            ]
         elif "loan" in intent:
             tool_input = {
                 "principal": _required_value(slots, "principal", "loan_principal"),
@@ -304,19 +404,39 @@ class DeterministicStructuredLLMClient(ILLMClient):
                 "term": _required_value(slots, "term", "loan_term_months"),
                 "moratorium": {
                     "months": _required_value(slots, "moratorium.months", "moratorium_months"),
-                    "interest_treatment": _required_value(slots, "moratorium.interest_treatment", "moratorium_interest_treatment"),
+                    "interest_treatment": _required_value(
+                        slots, "moratorium.interest_treatment", "moratorium_interest_treatment"
+                    ),
                 },
                 "subsidy_params": {
                     "amount": _required_value(slots, "subsidy_params.amount", "subsidy_amount"),
-                    "treatment": _required_value(slots, "subsidy_params.treatment", "subsidy_treatment"),
-                    "release_month": _required_value(slots, "subsidy_params.release_month", "subsidy_release_month"),
+                    "treatment": _required_value(
+                        slots, "subsidy_params.treatment", "subsidy_treatment"
+                    ),
+                    "release_month": _required_value(
+                        slots, "subsidy_params.release_month", "subsidy_release_month"
+                    ),
                 },
             }
-            steps = [{"step_id": "loan_schedule", "tool_name": "calculate_loan_schedule", "tool_input": tool_input, "depends_on": []}]
+            steps = [
+                {
+                    "step_id": "loan_schedule",
+                    "tool_name": "calculate_loan_schedule",
+                    "tool_input": tool_input,
+                    "depends_on": [],
+                }
+            ]
         elif "spatial" in intent or "demand" in intent:
             keys = ("zones", "facilities", "allocator", "params", "seed", "provenance")
             tool_input = {key: _required_value(slots, key) for key in keys}
-            steps = [{"step_id": "spatial_demand", "tool_name": "allocate_spatial_demand", "tool_input": tool_input, "depends_on": []}]
+            steps = [
+                {
+                    "step_id": "spatial_demand",
+                    "tool_name": "allocate_spatial_demand",
+                    "tool_input": tool_input,
+                    "depends_on": [],
+                }
+            ]
         else:
             raise ValueError("No deterministic plan is registered for the interpreted intent.")
         return schema.model_validate({"steps": steps})
@@ -385,11 +505,13 @@ def _clean_schema_for_gemini(schema_dict: dict[str, Any]) -> dict[str, Any]:
                 if ref_name in defs:
                     return _walk(defs[ref_name])
             cleaned = {
-                k: _walk(v)
-                for k, v in node.items()
-                if k not in _DISALLOWED_GEMINI_SCHEMA_KEYS
+                k: _walk(v) for k, v in node.items() if k not in _DISALLOWED_GEMINI_SCHEMA_KEYS
             }
-            if cleaned.get("type") == "object" and not cleaned.get("properties") and "description" not in cleaned:
+            if (
+                cleaned.get("type") == "object"
+                and not cleaned.get("properties")
+                and "description" not in cleaned
+            ):
                 cleaned["description"] = (
                     "Dictionary mapping tool parameter names to values matching the tool schema and GOAL_JSON supplied_slots."
                 )
@@ -462,7 +584,11 @@ class GeminiLLMClient(ILLMClient):
         self, prompt: str, schema: Type[_T], task_type: str
     ) -> Tuple[_T, ProviderAttribution]:
         if self._client is None or not _GENAI_AVAILABLE:
-            reason = "Gemini client not initialized" if not self._client else "google-genai SDK not available"
+            reason = (
+                "Gemini client not initialized"
+                if not self._client
+                else "google-genai SDK not available"
+            )
             logger.warning(
                 "Gemini client not initialized; switching to deterministic structured fallback."
             )
@@ -697,18 +823,16 @@ def get_llm_client() -> ILLMClient:
     provider = os.environ.get("LLM_PROVIDER", "auto").strip().lower()
     valid_providers = {"auto", "gemini", "google", "openai", "deterministic"}
     if provider not in valid_providers:
-        raise ValueError(
-            "LLM_PROVIDER must be auto, gemini, google, openai, or deterministic."
-        )
-    if provider in {"gemini", "google"} and not gemini_key:
-        raise RuntimeError("LLM_PROVIDER=gemini requires GEMINI_API_KEY.")
-    if provider == "openai" and not openai_key:
-        raise RuntimeError("LLM_PROVIDER=openai requires OPENAI_API_KEY.")
+        raise ValueError("LLM_PROVIDER must be auto, gemini, google, openai, or deterministic.")
     if provider == "deterministic":
         return DeterministicStructuredLLMClient()
     if provider in {"gemini", "google"}:
+        if not gemini_key:
+            raise RuntimeError("LLM_PROVIDER=gemini requires GEMINI_API_KEY.")
         return GeminiLLMClient(api_key=gemini_key)
     if provider == "openai":
+        if not openai_key:
+            raise RuntimeError("LLM_PROVIDER=openai requires OPENAI_API_KEY.")
         return OpenAILLMClient(api_key=openai_key)
 
     if gemini_key:

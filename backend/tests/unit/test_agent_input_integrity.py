@@ -3,8 +3,6 @@
 import uuid
 from decimal import Decimal
 
-from backend.arthlens.domain.business import Money
-
 import pytest
 
 from backend.arthlens.agent.business_agent import (
@@ -16,9 +14,9 @@ from backend.arthlens.agent.business_agent import (
 from backend.arthlens.agent.business_tools import BusinessToolRegistry
 from backend.arthlens.decision.engine import DecisionIntelligenceEngine
 from backend.arthlens.decision.models import DecisionOutcome
+from backend.arthlens.domain.business import BusinessRole, Money
 from backend.arthlens.llm.provider import DeterministicStructuredLLMClient, ProviderAttribution
 from backend.arthlens.services.business_service import UnauthorizedBusinessAccessError
-from backend.arthlens.domain.business import BusinessRole
 
 
 def test_equipment_query_does_not_fill_missing_financial_inputs():
@@ -40,7 +38,9 @@ def test_equipment_query_does_not_fill_missing_financial_inputs():
 def test_agent_execution_never_infers_the_business_owner_as_user():
     agent = BusinessAgent()
 
-    with pytest.raises(UnauthorizedBusinessAccessError, match="Authenticated AgentExecutionContext"):
+    with pytest.raises(
+        UnauthorizedBusinessAccessError, match="Authenticated AgentExecutionContext"
+    ):
         agent.run_investigation(uuid.uuid4(), "Show my financial position")
 
 
@@ -50,7 +50,9 @@ def test_planner_reports_missing_terms_instead_of_inventing_them():
         "OBJECTIVE_QUERY:\nI am buying equipment for ₹8 lakh\n"
         "BUSINESS_ID:\n00000000-0000-0000-0000-000000000001\n"
         "CONTEXT_JSON:\n{}\nPRIOR_TURNS_JSON:\n[]\n",
-        __import__("backend.arthlens.agent.business_agent", fromlist=["CopilotPlanOutput"]).CopilotPlanOutput,
+        __import__(
+            "backend.arthlens.agent.business_agent", fromlist=["CopilotPlanOutput"]
+        ).CopilotPlanOutput,
     )
 
     assert output.extracted_parameters["machine_cost"] == 800000.0
@@ -187,7 +189,9 @@ def test_new_financial_evaluator_requires_finance_edit_role_before_execution():
 
         def evaluate_decision(self, *_args, **_kwargs):
             self.called = True
-            return type("Result", (), {"to_dict": lambda _self: {"model_id": "CASH_FLOW_PRESSURE"}})()
+            return type(
+                "Result", (), {"to_dict": lambda _self: {"model_id": "CASH_FLOW_PRESSURE"}}
+            )()
 
     access = AccessRecorder()
     decision = DecisionRecorder()

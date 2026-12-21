@@ -13,10 +13,10 @@ Verifies:
 - Cookie attributes (HttpOnly, SameSite) are correctly set.
 """
 
-from io import BytesIO
 import json
 import time
 import uuid
+from io import BytesIO
 
 import jwt
 import jwt.jwks_client
@@ -58,12 +58,14 @@ def seeded_user():
     password = "CorrectHorseBattery2026!"
     password_hash = hash_password(password)
 
-    user_id = repo.save({
-        "email": email,
-        "password_hash": password_hash,
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = repo.save(
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     return {"id": user_id, "email": email, "password": password}
 
 
@@ -121,10 +123,13 @@ class TestAuthEndpoints:
 
     def test_login_success_sets_cookie_and_returns_user(self, client, seeded_user):
         """Successful login returns user info and sets HttpOnly session cookie."""
-        res = client.post("/auth/login", json={
-            "email": seeded_user["email"],
-            "password": seeded_user["password"],
-        })
+        res = client.post(
+            "/auth/login",
+            json={
+                "email": seeded_user["email"],
+                "password": seeded_user["password"],
+            },
+        )
         assert res.status_code == 200
         body = res.json()
         assert body["email"] == seeded_user["email"]
@@ -138,9 +143,13 @@ class TestAuthEndpoints:
         assert "samesite=lax" in cookie_header.lower()
 
     def test_password_login_requires_and_consumes_email_otp(self, client, seeded_user):
-        initiated = client.post("/auth/login/initiate", json={
-            "email": seeded_user["email"], "password": seeded_user["password"],
-        })
+        initiated = client.post(
+            "/auth/login/initiate",
+            json={
+                "email": seeded_user["email"],
+                "password": seeded_user["password"],
+            },
+        )
         assert initiated.status_code == 202
         challenge = initiated.json()
         assert challenge["otp_required"] is True
@@ -148,92 +157,143 @@ class TestAuthEndpoints:
         assert "access_token" not in challenge
         assert len(challenge["dev_otp_preview"]) == 6
 
-        verified = client.post("/auth/login/verify-otp", json={
-            "challenge_id": challenge["challenge_id"],
-            "email": seeded_user["email"],
-            "otp_code": challenge["dev_otp_preview"],
-        })
+        verified = client.post(
+            "/auth/login/verify-otp",
+            json={
+                "challenge_id": challenge["challenge_id"],
+                "email": seeded_user["email"],
+                "otp_code": challenge["dev_otp_preview"],
+            },
+        )
         assert verified.status_code == 200
         assert verified.json()["email"] == seeded_user["email"]
         assert get_auth_cookie_name() in verified.cookies
 
-        replay = client.post("/auth/login/verify-otp", json={
-            "challenge_id": challenge["challenge_id"],
-            "email": seeded_user["email"],
-            "otp_code": challenge["dev_otp_preview"],
-        }, headers=_csrf_headers(client))
+        replay = client.post(
+            "/auth/login/verify-otp",
+            json={
+                "challenge_id": challenge["challenge_id"],
+                "email": seeded_user["email"],
+                "otp_code": challenge["dev_otp_preview"],
+            },
+            headers=_csrf_headers(client),
+        )
         assert replay.status_code == 400
 
-    def test_otp_preview_is_never_returned_for_smtp_delivery(self, client, seeded_user, monkeypatch):
+    def test_otp_preview_is_never_returned_for_smtp_delivery(
+        self, client, seeded_user, monkeypatch
+    ):
         from backend.arthlens.api import auth
 
         monkeypatch.setattr(auth, "send_email_otp", lambda *_args: (True, "smtp"))
-        response = client.post("/auth/login/initiate", json={
-            "email": seeded_user["email"], "password": seeded_user["password"],
-        })
+        response = client.post(
+            "/auth/login/initiate",
+            json={
+                "email": seeded_user["email"],
+                "password": seeded_user["password"],
+            },
+        )
 
         assert response.status_code == 202
         assert "dev_otp_preview" not in response.json()
 
-    def test_otp_preview_requires_explicit_development_opt_in(self, client, seeded_user, monkeypatch):
+    def test_otp_preview_requires_explicit_development_opt_in(
+        self, client, seeded_user, monkeypatch
+    ):
         from backend.arthlens.api import auth
 
         monkeypatch.delenv("EXPOSE_DEV_OTP_ON_SCREEN")
         monkeypatch.setattr(auth, "send_email_otp", lambda *_args: (True, "development-console"))
-        response = client.post("/auth/login/initiate", json={
-            "email": seeded_user["email"], "password": seeded_user["password"],
-        })
+        response = client.post(
+            "/auth/login/initiate",
+            json={
+                "email": seeded_user["email"],
+                "password": seeded_user["password"],
+            },
+        )
 
         assert response.status_code == 202
         assert "dev_otp_preview" not in response.json()
 
     def test_otp_attempts_are_limited_and_resend_invalidates_prior_code(self, client, seeded_user):
-        initiated = client.post("/auth/login/initiate", json={
-            "email": seeded_user["email"], "password": seeded_user["password"],
-        })
+        initiated = client.post(
+            "/auth/login/initiate",
+            json={
+                "email": seeded_user["email"],
+                "password": seeded_user["password"],
+            },
+        )
         challenge = initiated.json()
         for _ in range(5):
-            response = client.post("/auth/login/verify-otp", json={
-                "challenge_id": challenge["challenge_id"], "email": seeded_user["email"], "otp_code": "000000",
-            })
+            response = client.post(
+                "/auth/login/verify-otp",
+                json={
+                    "challenge_id": challenge["challenge_id"],
+                    "email": seeded_user["email"],
+                    "otp_code": "000000",
+                },
+            )
             assert response.status_code == 400
 
-        locked = client.post("/auth/login/verify-otp", json={
-            "challenge_id": challenge["challenge_id"], "email": seeded_user["email"], "otp_code": challenge["dev_otp_preview"],
-        })
+        locked = client.post(
+            "/auth/login/verify-otp",
+            json={
+                "challenge_id": challenge["challenge_id"],
+                "email": seeded_user["email"],
+                "otp_code": challenge["dev_otp_preview"],
+            },
+        )
         assert locked.status_code == 429
 
-        replacement = client.post("/auth/otp/resend", json={
-            "challenge_id": challenge["challenge_id"], "email": seeded_user["email"],
-        })
+        replacement = client.post(
+            "/auth/otp/resend",
+            json={
+                "challenge_id": challenge["challenge_id"],
+                "email": seeded_user["email"],
+            },
+        )
         assert replacement.status_code == 202
         next_challenge = replacement.json()
-        stale = client.post("/auth/login/verify-otp", json={
-            "challenge_id": challenge["challenge_id"], "email": seeded_user["email"],
-            "otp_code": challenge["dev_otp_preview"],
-        })
+        stale = client.post(
+            "/auth/login/verify-otp",
+            json={
+                "challenge_id": challenge["challenge_id"],
+                "email": seeded_user["email"],
+                "otp_code": challenge["dev_otp_preview"],
+            },
+        )
         assert stale.status_code == 400
-        success = client.post("/auth/login/verify-otp", json={
-            "challenge_id": next_challenge["challenge_id"], "email": seeded_user["email"],
-            "otp_code": next_challenge["dev_otp_preview"],
-        })
+        success = client.post(
+            "/auth/login/verify-otp",
+            json={
+                "challenge_id": next_challenge["challenge_id"],
+                "email": seeded_user["email"],
+                "otp_code": next_challenge["dev_otp_preview"],
+            },
+        )
         assert success.status_code == 200
 
     def test_login_invalid_password_returns_generic_401(self, client, seeded_user):
         """Invalid password returns generic 401 without revealing password was wrong."""
-        res = client.post("/auth/login", json={
-            "email": seeded_user["email"],
-            "password": "WrongPassword123!",
-        })
+        res = client.post(
+            "/auth/login",
+            json={
+                "email": seeded_user["email"],
+                "password": "WrongPassword123!",
+            },
+        )
         assert res.status_code == 401
         assert "invalid" in res.json()["detail"].lower()
 
     def test_login_unknown_email_returns_identical_generic_401(self, client):
         """Unknown email returns identical generic 401 error message to prevent enumeration."""
-        res = client.post("/auth/login", json={
-            "email": "nonexistent_user_99999@arthlens.org",
-            "password": "SomePassword123!",
-        })
+        res = client.post(
+            "/auth/login",
+            json={
+                "email": "nonexistent_user_99999@arthlens.org",
+                "password": "SomePassword123!",
+            },
+        )
         assert res.status_code == 401
         assert "invalid" in res.json()["detail"].lower()
 
@@ -242,10 +302,13 @@ class TestAuthEndpoints:
         cookie_name = get_auth_cookie_name()
 
         # 1. Login
-        login_res = client.post("/auth/login", json={
-            "email": seeded_user["email"],
-            "password": seeded_user["password"],
-        })
+        login_res = client.post(
+            "/auth/login",
+            json={
+                "email": seeded_user["email"],
+                "password": seeded_user["password"],
+            },
+        )
         token = login_res.cookies[cookie_name]
 
         # 2. Access protected endpoint -> succeeds
@@ -272,7 +335,9 @@ class TestAuthEndpoints:
         assert "revoked" in res_reused.json()["detail"].lower()
 
     def test_google_auth_verifies_rs256_jwks_token_and_caches_google_keys(
-        self, client, google_signing_setup,
+        self,
+        client,
+        google_signing_setup,
     ):
         client_id, issue_token, fetches = google_signing_setup
         token = issue_token()
@@ -296,26 +361,37 @@ class TestAuthEndpoints:
         assert jwt.decode(token, options={"verify_signature": False})["aud"] == client_id
 
     def test_google_auth_rejects_rs256_token_with_invalid_audience(
-        self, client, google_signing_setup,
+        self,
+        client,
+        google_signing_setup,
     ):
         _client_id, issue_token, _fetches = google_signing_setup
-        response = client.post("/auth/google", json={
-            "mode": "login",
-            "id_token": issue_token(audience="another-application.apps.googleusercontent.com"),
-        })
+        response = client.post(
+            "/auth/google",
+            json={
+                "mode": "login",
+                "id_token": issue_token(audience="another-application.apps.googleusercontent.com"),
+            },
+        )
         assert response.status_code == 401
         assert "token" in response.json()["detail"].lower()
 
     def test_google_auth_accepts_frontend_audience_string_verification_and_clock_skew(
-        self, client, google_signing_setup, monkeypatch,
+        self,
+        client,
+        google_signing_setup,
+        monkeypatch,
     ):
         client_id, issue_token, _fetches = google_signing_setup
         monkeypatch.setenv("GOOGLE_CLIENT_ID", "")
         monkeypatch.setenv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", client_id)
-        response = client.post("/auth/google", json={
-            "mode": "register",
-            "id_token": issue_token(email_verified="true", expires_in=-60),
-        })
+        response = client.post(
+            "/auth/google",
+            json={
+                "mode": "register",
+                "id_token": issue_token(email_verified="true", expires_in=-60),
+            },
+        )
         assert response.status_code == 200, response.text
         assert response.json()["email"] == "verified.google.user@example.com"
 
@@ -323,10 +399,13 @@ class TestAuthEndpoints:
         monkeypatch.setenv("APP_ENV", "production")
         monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
         monkeypatch.delenv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", raising=False)
-        response = client.post("/auth/google", json={
-            "mode": "register",
-            "email": "local.chooser@example.com",
-            "full_name": "Local Chooser",
-        })
+        response = client.post(
+            "/auth/google",
+            json={
+                "mode": "register",
+                "email": "local.chooser@example.com",
+                "full_name": "Local Chooser",
+            },
+        )
         assert response.status_code == 401
         assert "verified google identity token" in response.json()["detail"].lower()

@@ -11,6 +11,7 @@ Verifies:
 """
 
 import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,16 +42,20 @@ class TestJWTRoleFreshness:
         email = f"freshness_{user_id[:8]}@arthlens.org"
 
         # 1. Create user with ADMIN and ENTREPRENEUR roles
-        user_repo.save({
-            "id": user_id,
-            "email": email,
-            "password_hash": "dummy_freshness_hash",
-            "roles": [Role.ENTREPRENEUR.value, Role.ADMIN.value],
-            "quota_counters": {"runs_today": 0},
-        })
+        user_repo.save(
+            {
+                "id": user_id,
+                "email": email,
+                "password_hash": "dummy_freshness_hash",
+                "roles": [Role.ENTREPRENEUR.value, Role.ADMIN.value],
+                "quota_counters": {"runs_today": 0},
+            }
+        )
 
         # 2. Issue token with [ADMIN, ENTREPRENEUR] claims
-        token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value, Role.ADMIN.value])
+        token, _ = create_access_token(
+            user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value, Role.ADMIN.value]
+        )
         cookie = {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}
 
         # 3. Requesting admin endpoint initially succeeds (200 OK)
@@ -58,13 +63,15 @@ class TestJWTRoleFreshness:
         assert res_admin_initial.status_code == 200
 
         # 4. Demote user in database: strip ADMIN role, keep only ENTREPRENEUR
-        user_repo.save({
-            "id": user_id,
-            "email": email,
-            "password_hash": "dummy_freshness_hash",
-            "roles": [Role.ENTREPRENEUR.value],
-            "quota_counters": {"runs_today": 0},
-        })
+        user_repo.save(
+            {
+                "id": user_id,
+                "email": email,
+                "password_hash": "dummy_freshness_hash",
+                "roles": [Role.ENTREPRENEUR.value],
+                "quota_counters": {"runs_today": 0},
+            }
+        )
 
         # 5. Subsequent request with the EXACT SAME token must now fail with 403 Forbidden!
         res_admin_demoted = api_client.get("/admin/users", cookies=cookie)
@@ -72,27 +79,37 @@ class TestJWTRoleFreshness:
         assert "forbidden" in res_admin_demoted.json()["detail"].lower()
 
         # 6. But entrepreneur endpoints still work for this user
-        res_biz = api_client.post("/businesses", json={"name": "Permitted Business", "industry": "Retail"}, cookies=cookie, headers={"X-CSRF-Token": "test-csrf"})
+        res_biz = api_client.post(
+            "/businesses",
+            json={"name": "Permitted Business", "industry": "Retail"},
+            cookies=cookie,
+            headers={"X-CSRF-Token": "test-csrf"},
+        )
         assert res_biz.status_code in [200, 201]
 
     def test_deleted_user_account_immediately_invalidates_token(self, api_client):
         """When user is removed from database, their token immediately yields 401 Unauthorized."""
         from sqlalchemy import text
+
         from backend.arthlens.infra.database import get_engine
 
         user_repo = PostgresUserRepository()
         user_id = str(uuid.uuid4())
         email = f"deleted_{user_id[:8]}@arthlens.org"
 
-        user_repo.save({
-            "id": user_id,
-            "email": email,
-            "password_hash": "dummy_hash",
-            "roles": [Role.ENTREPRENEUR.value],
-            "quota_counters": {"runs_today": 0},
-        })
+        user_repo.save(
+            {
+                "id": user_id,
+                "email": email,
+                "password_hash": "dummy_hash",
+                "roles": [Role.ENTREPRENEUR.value],
+                "quota_counters": {"runs_today": 0},
+            }
+        )
 
-        token, _ = create_access_token(user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value])
+        token, _ = create_access_token(
+            user_id=user_id, email=email, roles=[Role.ENTREPRENEUR.value]
+        )
         cookie = {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}
 
         # Verify access works
@@ -106,6 +123,11 @@ class TestJWTRoleFreshness:
             conn.execute(text("DELETE FROM users WHERE id = :uid"), {"uid": user_id})
 
         # Subsequent call with same token must yield 401
-        res_after = api_client.post("/businesses", json={"name": "Post-Delete Business", "industry": "Retail"}, cookies=cookie, headers={"X-CSRF-Token": "test-csrf"})
+        res_after = api_client.post(
+            "/businesses",
+            json={"name": "Post-Delete Business", "industry": "Retail"},
+            cookies=cookie,
+            headers={"X-CSRF-Token": "test-csrf"},
+        )
         assert res_after.status_code == 401
         assert "no longer exists" in res_after.json()["detail"].lower()

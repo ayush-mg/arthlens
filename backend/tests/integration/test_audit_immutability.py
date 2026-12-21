@@ -12,6 +12,7 @@ Verifies:
 """
 
 import uuid
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -39,10 +40,16 @@ class TestAuditImmutability:
         assert event_id is not None
 
         with engine.connect() as conn:
-            row = conn.execute(
-                text("SELECT id, actor, action, target, payload FROM audit_events WHERE id = :id"),
-                {"id": event_id},
-            ).mappings().one_or_none()
+            row = (
+                conn.execute(
+                    text(
+                        "SELECT id, actor, action, target, payload FROM audit_events WHERE id = :id"
+                    ),
+                    {"id": event_id},
+                )
+                .mappings()
+                .one_or_none()
+            )
 
             assert row is not None
             assert row["action"] == "AUTH_LOGIN_SUCCESS"
@@ -52,12 +59,14 @@ class TestAuditImmutability:
     def test_sensitive_fields_are_redacted_from_audit_payload(self):
         """Passwords, secret keys, and raw tokens are redacted from audit payloads."""
         service = AuditService()
-        redacted = service._sanitize_payload({
-            "email": "user@arthlens.org",
-            "password": "SuperSecretPassword123!",
-            "token": "secret_jwt_token_here",
-            "safe_field": "visible",
-        })
+        redacted = service._sanitize_payload(
+            {
+                "email": "user@arthlens.org",
+                "password": "SuperSecretPassword123!",
+                "token": "secret_jwt_token_here",
+                "safe_field": "visible",
+            }
+        )
 
         assert redacted["password"] == "[REDACTED]"
         assert redacted["token"] == "[REDACTED]"

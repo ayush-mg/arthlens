@@ -14,11 +14,9 @@ Executes the flagship micro-enterprise journey:
 - CSV Ledger exports
 """
 
-from datetime import date
-from decimal import Decimal
-import io
 import uuid
 from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -34,12 +32,14 @@ def auth_headers():
     repo = PostgresUserRepository()
     email = f"owner_{uuid.uuid4().hex[:8]}@annapurna.test"
     password_hash = hash_password("ValidPassword2026!")
-    user_id = repo.save({
-        "email": email,
-        "password_hash": password_hash,
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = repo.save(
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(str(user_id), email, [Role.ENTREPRENEUR.value])
     return {"Authorization": f"Bearer {token}"}
 
@@ -200,7 +200,11 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
     # Customer pays 50% partial payment
     r = client.post(
         f"/businesses/{b_id}/invoices/{invoice['id']}/payments",
-        json={"amount": 6300.0, "payment_date": (today - timedelta(days=4)).isoformat(), "payment_method": "BANK_TRANSFER"},
+        json={
+            "amount": 6300.0,
+            "payment_date": (today - timedelta(days=4)).isoformat(),
+            "payment_method": "BANK_TRANSFER",
+        },
         headers=auth_headers,
     )
     assert r.status_code == 200
@@ -305,7 +309,9 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
         },
         "save_evaluation": True,
     }
-    r = client.post(f"/businesses/{b_id}/decisions/evaluate", json=eval_payload, headers=auth_headers)
+    r = client.post(
+        f"/businesses/{b_id}/decisions/evaluate", json=eval_payload, headers=auth_headers
+    )
     assert r.status_code == 200, r.text
     decision = r.json()
     assert decision["model_id"] == "MACHINE_OR_EQUIPMENT_PURCHASE"
@@ -319,7 +325,9 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
         "iterations": 1000,
         "random_seed": 2026,
     }
-    r = client.post(f"/businesses/{b_id}/decisions/simulate-risk", json=mc_payload, headers=auth_headers)
+    r = client.post(
+        f"/businesses/{b_id}/decisions/simulate-risk", json=mc_payload, headers=auth_headers
+    )
     assert r.status_code == 200, r.text
     mc = r.json()
     assert mc["iterations"] == 1000
@@ -332,7 +340,9 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
         "target_output_metric": "net_monthly_cash_flow_after_emi",
         "variation_pct": 0.20,
     }
-    r = client.post(f"/businesses/{b_id}/decisions/sensitivity", json=sens_payload, headers=auth_headers)
+    r = client.post(
+        f"/businesses/{b_id}/decisions/sensitivity", json=sens_payload, headers=auth_headers
+    )
     assert r.status_code == 200, r.text
     sens = r.json()
     assert len(sens) >= 3
@@ -364,7 +374,9 @@ def test_flagship_8_lakh_rotary_oven_journey(client, auth_headers):
     hist = r.json()
     eval_id = hist[0]["id"]
 
-    r = client.get(f"/businesses/{b_id}/reports/decisions/{eval_id}/brief.pdf", headers=auth_headers)
+    r = client.get(
+        f"/businesses/{b_id}/reports/decisions/{eval_id}/brief.pdf", headers=auth_headers
+    )
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/pdf"
     assert r.content.startswith(b"%PDF-")

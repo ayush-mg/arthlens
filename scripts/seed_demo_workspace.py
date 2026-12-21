@@ -9,11 +9,11 @@ Refuses to run when ENVIRONMENT=production or APP_ENV=production unless
 from __future__ import annotations
 
 import argparse
-from datetime import date, timedelta
 import os
-from pathlib import Path
 import sys
 import uuid
+from datetime import date, timedelta
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -43,7 +43,9 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
     user_repo = PostgresUserRepository()
     owner = user_repo.get_by_email(DEMO_OWNER_EMAIL)
     if not owner:
-        print(f"[SEED-WS] Owner account {DEMO_OWNER_EMAIL} not found. Run seed_demo_accounts.py first.")
+        print(
+            f"[SEED-WS] Owner account {DEMO_OWNER_EMAIL} not found. Run seed_demo_accounts.py first."
+        )
         return 1
 
     owner_id = uuid.UUID(str(owner["id"]))
@@ -52,7 +54,9 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
     existing_businesses = svc.list_user_businesses(owner_id)
     for biz in existing_businesses:
         if biz.name == DEMO_WORKSPACE_NAME:
-            print(f"[SEED-WS] Demo workspace '{DEMO_WORKSPACE_NAME}' already exists (ID: {biz.id}).")
+            print(
+                f"[SEED-WS] Demo workspace '{DEMO_WORKSPACE_NAME}' already exists (ID: {biz.id})."
+            )
             return 0
 
     biz = svc.create_business(
@@ -75,7 +79,7 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
                 target_user_id=uuid.UUID(str(viewer["id"])),
                 role=BusinessRole.VIEWER,
             )
-        except Exception as exc:
+        except (ValueError, RuntimeError) as exc:
             print(f"[SEED-WS] Skipping viewer membership: {exc}")
 
     # Suppliers
@@ -116,7 +120,12 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
         purchase_date=today - timedelta(days=15),
         due_date=today + timedelta(days=15),
         items=[
-            {"product_id": prod_1.id, "description": prod_1.name, "quantity": 100.0, "unit_price": 750.00},
+            {
+                "product_id": prod_1.id,
+                "description": prod_1.name,
+                "quantity": 100.0,
+                "unit_price": 750.00,
+            },
         ],
         tax_amount=13500.00,
         is_cash_purchase=False,
@@ -129,7 +138,12 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
         purchase_date=today - timedelta(days=10),
         due_date=today + timedelta(days=20),
         items=[
-            {"product_id": prod_2.id, "description": prod_2.name, "quantity": 150.0, "unit_price": 260.00},
+            {
+                "product_id": prod_2.id,
+                "description": prod_2.name,
+                "quantity": 150.0,
+                "unit_price": 260.00,
+            },
         ],
         tax_amount=4680.00,
         is_cash_purchase=True,
@@ -152,7 +166,12 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
         invoice_date=today - timedelta(days=25),
         due_date=today - timedelta(days=5),
         items=[
-            {"product_id": prod_1.id, "description": prod_1.name, "quantity": 35.0, "unit_price": 1200.00},
+            {
+                "product_id": prod_1.id,
+                "description": prod_1.name,
+                "quantity": 35.0,
+                "unit_price": 1200.00,
+            },
         ],
         tax_amount=7560.00,
         is_cash_sale=False,
@@ -165,7 +184,12 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
         invoice_date=today - timedelta(days=3),
         due_date=today + timedelta(days=27),
         items=[
-            {"product_id": prod_2.id, "description": prod_2.name, "quantity": 40.0, "unit_price": 450.00},
+            {
+                "product_id": prod_2.id,
+                "description": prod_2.name,
+                "quantity": 40.0,
+                "unit_price": 450.00,
+            },
         ],
         tax_amount=2160.00,
         is_cash_sale=False,
@@ -193,12 +217,18 @@ def seed_demo_workspace(force_demo_seed: bool = False) -> int:
         payment_method=PaymentMethod.BANK_TRANSFER,
     )
 
-    print(f"[SEED-WS] Seeded suppliers, products, purchases, sales, payment, and expense for '{DEMO_WORKSPACE_NAME}'.")
+    print(
+        f"[SEED-WS] Seeded suppliers, products, purchases, sales, payment, and expense for '{DEMO_WORKSPACE_NAME}'."
+    )
     return 0
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Seed local ArthLens demo workspace dataset.")
-    parser.add_argument("--force-demo-seed", action="store_true", help="Explicitly allow demo seeding in production.")
+    parser.add_argument(
+        "--force-demo-seed",
+        action="store_true",
+        help="Explicitly allow demo seeding in production.",
+    )
     args = parser.parse_args()
     raise SystemExit(seed_demo_workspace(force_demo_seed=args.force_demo_seed))

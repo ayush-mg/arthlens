@@ -63,7 +63,7 @@ def test_identify_data_gaps_handles_non_numeric_inputs():
     assert set(res["missing_inputs"]) == {"selling_price", "variable_cost"}
 
 
-import pytest
+import pytest  # noqa: E402
 
 
 @pytest.mark.parametrize(

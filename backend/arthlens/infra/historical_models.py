@@ -10,7 +10,6 @@ import uuid
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
-    ARRAY,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -32,13 +31,14 @@ from sqlalchemy.orm import relationship
 
 from backend.arthlens.infra.database import Base
 
-
 # ==============================================================================
 # 1. Historical Data Sources and Versions (Handbook 9.1)
 # ==============================================================================
 
+
 class SourceModel(Base):
     """Registered external and local data sources (Historical)."""
+
     __tablename__ = "sources"
 
     id = Column(Text, primary_key=True)
@@ -49,15 +49,20 @@ class SourceModel(Base):
     status = Column(Text, nullable=False, server_default="ACTIVE")
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
-    versions = relationship("SourceVersionModel", back_populates="source", cascade="all, delete-orphan")
+    versions = relationship(
+        "SourceVersionModel", back_populates="source", cascade="all, delete-orphan"
+    )
 
 
 class SourceVersionModel(Base):
     """Specific snapshot versions of a registered data source (Historical)."""
+
     __tablename__ = "source_versions"
 
     id = Column(Text, primary_key=True)
-    source_id = Column(Text, ForeignKey("sources.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_id = Column(
+        Text, ForeignKey("sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     version = Column(Text, nullable=False)
     retrieval_date = Column(Date, nullable=False)
     content_hash = Column(Text, nullable=False)
@@ -66,16 +71,23 @@ class SourceVersionModel(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     source = relationship("SourceModel", back_populates="versions")
-    records = relationship("SourceRecordModel", back_populates="version", cascade="all, delete-orphan")
+    records = relationship(
+        "SourceRecordModel", back_populates="version", cascade="all, delete-orphan"
+    )
 
 
 class SourceRecordModel(Base):
     """Normalized source records preserving raw, normalized, and provenance attributes (Historical)."""
+
     __tablename__ = "source_records"
 
     id = Column(Text, primary_key=True)
-    source_id = Column(Text, ForeignKey("sources.id", ondelete="CASCADE"), nullable=False, index=True)
-    source_version_id = Column(Text, ForeignKey("source_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_id = Column(
+        Text, ForeignKey("sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_version_id = Column(
+        Text, ForeignKey("source_versions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     record_id = Column(Text, nullable=False, index=True)
     original_fields = Column(JSONB, nullable=False)
     normalized_fields = Column(JSONB, nullable=False)
@@ -101,8 +113,10 @@ class SourceRecordModel(Base):
 # 2. Historical Geographic Hierarchy and Facilities (Handbook 9.1)
 # ==============================================================================
 
+
 class GeoUnitModel(Base):
     """Geographic admin boundaries and entities with PostGIS geometries (Historical)."""
+
     __tablename__ = "geo_units"
 
     id = Column(Text, primary_key=True)
@@ -115,7 +129,9 @@ class GeoUnitModel(Base):
     geometry_status = Column(Text, nullable=False, server_default="GEOMETRY_MISSING")
     analytical_status = Column(Text, nullable=False, server_default="ANALYSIS_UNAVAILABLE")
     census_code = Column(Text, nullable=True)
-    geometry_source_record_id = Column(Text, ForeignKey("source_records.id", ondelete="SET NULL"), nullable=True, index=True)
+    geometry_source_record_id = Column(
+        Text, ForeignKey("source_records.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     __table_args__ = (
         CheckConstraint("level BETWEEN 0 AND 5", name="check_geo_unit_level"),
@@ -136,6 +152,7 @@ class GeoUnitModel(Base):
 
 class FacilityModel(Base):
     """OSM-derived points of interest and competitor facilities (Historical)."""
+
     __tablename__ = "facilities"
 
     id = Column(Text, primary_key=True)
@@ -149,13 +166,20 @@ class FacilityModel(Base):
 
 class RoadNodeModel(Base):
     """OSM road node with exact source-record provenance (Historical)."""
+
     __tablename__ = "road_nodes"
 
     id = Column(Text, primary_key=True)
-    source_version_id = Column(Text, ForeignKey("source_versions.id", ondelete="CASCADE"), nullable=False)
+    source_version_id = Column(
+        Text, ForeignKey("source_versions.id", ondelete="CASCADE"), nullable=False
+    )
     osm_node_id = Column(Text, nullable=False)
-    geometry = Column(Geometry(geometry_type="POINT", srid=4326, spatial_index=False), nullable=False)
-    source_record_id = Column(Text, ForeignKey("source_records.id", ondelete="CASCADE"), nullable=False)
+    geometry = Column(
+        Geometry(geometry_type="POINT", srid=4326, spatial_index=False), nullable=False
+    )
+    source_record_id = Column(
+        Text, ForeignKey("source_records.id", ondelete="CASCADE"), nullable=False
+    )
 
     __table_args__ = (
         UniqueConstraint("source_version_id", "osm_node_id", name="uq_road_nodes_version_osm_node"),
@@ -165,10 +189,13 @@ class RoadNodeModel(Base):
 
 class RoadEdgeModel(Base):
     """Directed OSM road segment indexed for site-local PostGIS extraction (Historical)."""
+
     __tablename__ = "road_edges"
 
     id = Column(Text, primary_key=True)
-    source_version_id = Column(Text, ForeignKey("source_versions.id", ondelete="CASCADE"), nullable=False)
+    source_version_id = Column(
+        Text, ForeignKey("source_versions.id", ondelete="CASCADE"), nullable=False
+    )
     osm_way_id = Column(Text, nullable=False)
     segment_index = Column(Integer, nullable=False)
     direction = Column(Text, nullable=False)
@@ -176,8 +203,12 @@ class RoadEdgeModel(Base):
     to_node_id = Column(Text, ForeignKey("road_nodes.id", ondelete="CASCADE"), nullable=False)
     length_m = Column(Double, nullable=False)
     road_class = Column(Text, nullable=False)
-    geometry = Column(Geometry(geometry_type="LINESTRING", srid=4326, spatial_index=False), nullable=False)
-    source_record_id = Column(Text, ForeignKey("source_records.id", ondelete="CASCADE"), nullable=False)
+    geometry = Column(
+        Geometry(geometry_type="LINESTRING", srid=4326, spatial_index=False), nullable=False
+    )
+    source_record_id = Column(
+        Text, ForeignKey("source_records.id", ondelete="CASCADE"), nullable=False
+    )
 
     __table_args__ = (
         UniqueConstraint(
@@ -198,8 +229,10 @@ class RoadEdgeModel(Base):
 # 3. Historical Epistemic Ledger (Handbook 9.1, 9.2)
 # ==============================================================================
 
+
 class QuantityModel(Base):
     """Epistemic ledger quantity record with immutable lineage semantics (Historical)."""
+
     __tablename__ = "quantities"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -239,15 +272,19 @@ class QuantityModel(Base):
 # 4. Historical Policies and Rules (Handbook 9.1)
 # ==============================================================================
 
+
 class PolicyDocumentModel(Base):
     """Exact registered source snapshots reviewed for policy-rule use (Historical)."""
+
     __tablename__ = "policy_documents"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     scheme_id = Column(Text, nullable=False, index=True)
     document_url = Column(Text, nullable=False)
     sha256 = Column(Text, nullable=False)
-    source_version_id = Column(Text, ForeignKey("source_versions.id", ondelete="RESTRICT"), nullable=True, index=True)
+    source_version_id = Column(
+        Text, ForeignKey("source_versions.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     retrieved_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     status = Column(Text, nullable=False, server_default="PENDING_REVIEW")
     verified_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
@@ -264,6 +301,7 @@ class PolicyDocumentModel(Base):
 
 class PolicyRuleModel(Base):
     """Structured AST rules extracted from policy guidelines (Historical)."""
+
     __tablename__ = "policy_rules"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -286,7 +324,9 @@ class PolicyRuleModel(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("status IN ('DRAFT','APPROVED','RETIRED')", name="check_policy_rule_status"),
+        CheckConstraint(
+            "status IN ('DRAFT','APPROVED','RETIRED')", name="check_policy_rule_status"
+        ),
         UniqueConstraint("scheme_id", "rule_key", "version", name="uq_policy_scheme_rule_version"),
         CheckConstraint(
             "effective_to IS NULL OR effective_from IS NULL OR effective_to >= effective_from",
@@ -297,12 +337,17 @@ class PolicyRuleModel(Base):
 
 class PolicyEvaluationModel(Base):
     """Append-only source-versioned result and evidence trace for a policy assessment (Historical)."""
+
     __tablename__ = "policy_evaluations"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     scheme_id = Column(Text, nullable=False, index=True)
-    rule_id = Column(UUID(as_uuid=True), ForeignKey("policy_rules.id", ondelete="SET NULL"), nullable=True)
+    rule_id = Column(
+        UUID(as_uuid=True), ForeignKey("policy_rules.id", ondelete="SET NULL"), nullable=True
+    )
     rule_key = Column(Text, nullable=False)
     rule_version = Column(Text, nullable=True)
     as_of = Column(Date, nullable=False)
@@ -313,7 +358,9 @@ class PolicyEvaluationModel(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("outcome IN ('TRUE','FALSE','UNKNOWN')", name="check_policy_evaluation_outcome"),
+        CheckConstraint(
+            "outcome IN ('TRUE','FALSE','UNKNOWN')", name="check_policy_evaluation_outcome"
+        ),
         CheckConstraint(
             "status IN ('RULE_UNAVAILABLE','INSUFFICIENT_DATA','SCENARIO_ONLY','ASSESSED')",
             name="check_policy_evaluation_status",
@@ -325,24 +372,33 @@ class PolicyEvaluationModel(Base):
 # 5. Historical Business Profiles, Scenarios, and Simulations (Handbook 9.1)
 # ==============================================================================
 
+
 class BusinessProfileModel(Base):
     """Legacy user-owned enterprise profile and facts (Historical)."""
+
     __tablename__ = "business_profiles"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     sector_template = Column(Text, nullable=False)
     user_facts = Column(JSONB, nullable=False, server_default="{}")
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
 
 class ScenarioModel(Base):
     """Legacy user-owned scenario specifications (Historical)."""
+
     __tablename__ = "scenarios"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     name = Column(Text, nullable=False)
     scenario = Column(JSONB, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -350,10 +406,16 @@ class ScenarioModel(Base):
 
 class SimulationRunModel(Base):
     """Bit-identical reproducible simulation run results (Historical)."""
+
     __tablename__ = "simulation_runs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    scenario_id = Column(UUID(as_uuid=True), ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    scenario_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("scenarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     seed = Column(Numeric(asdecimal=True), nullable=False)
     model_version = Column(Text, nullable=False)
     git_hash = Column(Text, nullable=True)
@@ -372,19 +434,38 @@ class SimulationRunModel(Base):
 
 class ScenarioComparisonModel(Base):
     """Immutable owner-scoped comparison between two saved scenario result snapshots (Historical)."""
+
     __tablename__ = "scenario_comparisons"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    left_scenario_id = Column(UUID(as_uuid=True), ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=False, index=True)
-    right_scenario_id = Column(UUID(as_uuid=True), ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    left_scenario_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("scenarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    right_scenario_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("scenarios.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     status = Column(Text, nullable=False)
     metric_results = Column(JSONB, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("left_scenario_id <> right_scenario_id", name="check_scenario_comparison_distinct_scenarios"),
-        CheckConstraint("status IN ('COMPLETED','PARTIAL','INSUFFICIENT_DATA')", name="check_scenario_comparison_status"),
+        CheckConstraint(
+            "left_scenario_id <> right_scenario_id",
+            name="check_scenario_comparison_distinct_scenarios",
+        ),
+        CheckConstraint(
+            "status IN ('COMPLETED','PARTIAL','INSUFFICIENT_DATA')",
+            name="check_scenario_comparison_status",
+        ),
     )
 
 
@@ -392,8 +473,10 @@ class ScenarioComparisonModel(Base):
 # 6. Historical Agent Runs, Steps, and Events (Handbook 9.2)
 # ==============================================================================
 
+
 class AgentRunModel(Base):
     """Orchestrated agent run execution record (Historical)."""
+
     __tablename__ = "agent_runs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -409,7 +492,9 @@ class AgentRunModel(Base):
     recovery_attempts = Column(Integer, nullable=False, server_default="0")
     max_recovery_attempts = Column(Integer, nullable=False, server_default="3")
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
     __table_args__ = (Index("ix_agent_runs_lease", "state", "lease_expires_at"),)
 
@@ -419,9 +504,12 @@ class AgentRunModel(Base):
 
 class AgentRunStepModel(Base):
     """Individual execution step with memento checkpoint for resume (Historical)."""
+
     __tablename__ = "agent_run_steps"
 
-    run_id = Column(UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), primary_key=True)
+    run_id = Column(
+        UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), primary_key=True
+    )
     seq = Column(Integer, primary_key=True)
     tool = Column(Text, nullable=True)
     input = Column(JSONB, nullable=True)
@@ -436,9 +524,12 @@ class AgentRunStepModel(Base):
 
 class RunEventModel(Base):
     """Sequential events powering UI SSE stream and audit replay (Historical)."""
+
     __tablename__ = "run_events"
 
-    run_id = Column(UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), primary_key=True)
+    run_id = Column(
+        UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), primary_key=True
+    )
     seq = Column(BigInteger, primary_key=True)
     type = Column(Text, nullable=False)
     payload = Column(JSONB, nullable=False)
@@ -451,8 +542,10 @@ class RunEventModel(Base):
 # 7. Historical Jobs, Approvals, and Follow-up Tasks (Handbook 9.1, 9.2)
 # ==============================================================================
 
+
 class JobModel(Base):
     """Async job queue for worker execution (Historical)."""
+
     __tablename__ = "jobs"
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
@@ -466,10 +559,16 @@ class JobModel(Base):
 
 class ApprovalModel(Base):
     """Human-in-the-loop approvals for sensitive agent actions (Historical)."""
+
     __tablename__ = "approvals"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    run_id = Column(UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("agent_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     action = Column(Text, nullable=False)
     requested_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     decided_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
@@ -480,10 +579,16 @@ class ApprovalModel(Base):
 
 class TaskModel(Base):
     """Follow-up tasks identified by verifier gaps (Historical)."""
+
     __tablename__ = "tasks"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    run_id = Column(UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("agent_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     text = Column(Text, nullable=False)
     linked_gap_quantity_id = Column(UUID(as_uuid=True), ForeignKey("quantities.id"), nullable=True)
     status = Column(Text, nullable=False, server_default="OPEN")

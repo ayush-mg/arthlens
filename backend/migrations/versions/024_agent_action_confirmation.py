@@ -23,9 +23,15 @@ def upgrade() -> None:
         sa.Column("status", sa.Text(), nullable=False, server_default="PENDING_CONFIRMATION"),
         sa.Column("created_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column("confirmed_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("result", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "result", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"
+        ),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.CheckConstraint(
             "status IN ('PENDING_CONFIRMATION','CONFIRMED','REJECTED')",
             name="check_agent_proposed_action_status",
@@ -40,9 +46,17 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["confirmed_by_user_id"], ["users.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_agent_proposed_actions_business_id", "agent_proposed_actions", ["business_id"])
-    op.create_index("ix_agent_proposed_actions_session_id", "agent_proposed_actions", ["session_id"])
-    op.create_index("ix_agent_proposed_actions_session_status", "agent_proposed_actions", ["session_id", "status"])
+    op.create_index(
+        "ix_agent_proposed_actions_business_id", "agent_proposed_actions", ["business_id"]
+    )
+    op.create_index(
+        "ix_agent_proposed_actions_session_id", "agent_proposed_actions", ["session_id"]
+    )
+    op.create_index(
+        "ix_agent_proposed_actions_session_status",
+        "agent_proposed_actions",
+        ["session_id", "status"],
+    )
 
 
 def downgrade() -> None:

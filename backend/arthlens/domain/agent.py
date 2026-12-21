@@ -1,9 +1,9 @@
 """Agent plan and user-confirmed action domain records."""
 
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
-import uuid
 
 
 @dataclass(frozen=True)
@@ -27,4 +27,3 @@ class ProposedAction:
     confirmed_by_user_id: uuid.UUID | None = None
     result: dict[str, Any] = field(default_factory=dict)
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-

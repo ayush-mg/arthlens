@@ -51,7 +51,11 @@ def calculate_repayment_capacity(
     rate = _nonnegative(annual_interest_rate, "annual_interest_rate")
     if coverage <= 0:
         raise ValueError("minimum_dscr must be greater than zero.")
-    if not isinstance(repayment_months, int) or isinstance(repayment_months, bool) or repayment_months <= 0:
+    if (
+        not isinstance(repayment_months, int)
+        or isinstance(repayment_months, bool)
+        or repayment_months <= 0
+    ):
         raise ValueError("repayment_months must be a positive integer.")
 
     monthly_capacity = max(cash_available, 0.0) / coverage

@@ -51,9 +51,7 @@ class LoanTerms:
         ):
             raise ValueError("moratorium_months must be a non-negative integer.")
         try:
-            moratorium_treatment = MoratoriumInterestTreatment(
-                self.moratorium_interest_treatment
-            )
+            moratorium_treatment = MoratoriumInterestTreatment(self.moratorium_interest_treatment)
             subsidy_treatment = SubsidyTreatment(self.subsidy_treatment)
         except ValueError as exc:
             raise ValueError(f"Unsupported loan treatment: {exc}") from exc

@@ -53,10 +53,7 @@ class FinancialScenario:
             "subsidy_cash_release_by_month",
             "working_capital_need_by_month",
         )
-        series = {
-            name: _series(getattr(self, name), name)
-            for name in series_names
-        }
+        series = {name: _series(getattr(self, name), name) for name in series_names}
         horizon = len(series["price_per_unit_by_month"])
         if horizon == 0:
             raise ValueError("Monthly financial schedules must contain at least one period.")

@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 
 from backend.arthlens.api.app import create_app
 from backend.arthlens.infra.config import get_auth_cookie_name
-from backend.arthlens.infra.database import get_engine
 from backend.arthlens.infra.repositories import PostgresUserRepository
 from backend.arthlens.security.password import hash_password
 from backend.arthlens.security.roles import Role
@@ -21,12 +19,14 @@ def _create_verified_user() -> dict[str, str]:
     repo = PostgresUserRepository()
     email = f"reg_{uuid.uuid4().hex[:10]}@arthlens.org"
     password = "StrongPassword2026!"
-    uid = repo.save({
-        "email": email,
-        "password_hash": hash_password(password),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    uid = repo.save(
+        {
+            "email": email,
+            "password_hash": hash_password(password),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     return {"id": uid, "email": email, "password": password}
 
 
@@ -38,7 +38,9 @@ def test_logout_revokes_access_token_and_refresh_rotation_revokes_old_refresh_to
     refresh_cookie_name = f"{cookie_name}_refresh"
 
     # 1. Login and capture access, refresh, and CSRF cookies
-    login_res = client.post("/auth/login", json={"email": user["email"], "password": user["password"]})
+    login_res = client.post(
+        "/auth/login", json={"email": user["email"], "password": user["password"]}
+    )
     assert login_res.status_code == 200
     old_access = login_res.cookies[cookie_name]
     old_refresh = login_res.cookies[refresh_cookie_name]
@@ -103,7 +105,9 @@ def test_cookie_post_without_csrf_cookie_returns_403_while_bearer_succeeds():
     client = TestClient(create_app())
     cookie_name = get_auth_cookie_name()
 
-    login_res = client.post("/auth/login", json={"email": user["email"], "password": user["password"]})
+    login_res = client.post(
+        "/auth/login", json={"email": user["email"], "password": user["password"]}
+    )
     assert login_res.status_code == 200
     access_token = login_res.json()["access_token"]
 
@@ -181,12 +185,14 @@ def test_production_never_returns_dev_otp_or_recovery_token_for_local_domains(mo
     repo = PostgresUserRepository()
     email = f"prod_{uuid.uuid4().hex[:8]}@sandbox{suffix}"
     password = "ProdTestPassword2026!"
-    repo.save({
-        "email": email,
-        "password_hash": hash_password(password),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    repo.save(
+        {
+            "email": email,
+            "password_hash": hash_password(password),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
 
     client = TestClient(create_app())
 

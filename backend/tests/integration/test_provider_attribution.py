@@ -10,17 +10,16 @@ Validates:
 6. Underspecified queries surface data gaps and INSUFFICIENT_INFORMATION without fabricated numbers.
 """
 
-from datetime import date
-from typing import Any, Dict, Type, TypeVar
 import uuid
+from datetime import date
+from typing import Type, TypeVar
+
 import pytest
 from pydantic import BaseModel
 
 from backend.arthlens.agent.business_agent import (
     AgentExecutionContext,
     BusinessAgent,
-    CopilotPlanOutput,
-    CopilotSynthesisOutput,
 )
 from backend.arthlens.domain.business import Business, IncomeRecord, Money, PaymentMethod
 from backend.arthlens.domain.interfaces import ILLMClient
@@ -29,7 +28,10 @@ from backend.arthlens.infra.business_repositories import (
     PostgresIncomeExpenseRepository,
 )
 from backend.arthlens.infra.repositories import PostgresUserRepository
-from backend.arthlens.llm.provider import DeterministicStructuredLLMClient, GeminiLLMClient, ProviderAttribution
+from backend.arthlens.llm.provider import (
+    DeterministicStructuredLLMClient,
+    ProviderAttribution,
+)
 from backend.arthlens.security.password import hash_password
 from backend.arthlens.security.roles import Role
 
@@ -48,7 +50,9 @@ class FlakyGeminiMock(ILLMClient):
         if self.failure_mode == "timeout":
             raise TimeoutError("Deadline exceeded: Gemini API timed out after 30000ms")
         elif self.failure_mode == "rate_limit_429":
-            raise RuntimeError("ResourceExhausted: 429 Quota exceeded for model gemini-3.1-flash-lite")
+            raise RuntimeError(
+                "ResourceExhausted: 429 Quota exceeded for model gemini-3.1-flash-lite"
+            )
         elif self.failure_mode == "schema_corruption":
             raise ValueError("Invalid schema: received malformed JSON string from model")
         elif self.failure_mode == "fail_synthesis_only":
@@ -67,8 +71,18 @@ class FlakyGeminiMock(ILLMClient):
                     "capacity_monthly_volume": 10000.0,
                 },
                 "plan": [
-                    {"step_number": 1, "title": "Inspect Cash", "tool_name": "get_cash_position", "arguments": {}},
-                    {"step_number": 2, "title": "Inspect Working Capital", "tool_name": "get_working_capital", "arguments": {}},
+                    {
+                        "step_number": 1,
+                        "title": "Inspect Cash",
+                        "tool_name": "get_cash_position",
+                        "arguments": {},
+                    },
+                    {
+                        "step_number": 2,
+                        "title": "Inspect Working Capital",
+                        "tool_name": "get_working_capital",
+                        "arguments": {},
+                    },
                 ],
                 "missing_critical_inputs": [],
                 "follow_up_questions": [],
@@ -89,8 +103,18 @@ class FlakyGeminiMock(ILLMClient):
                     "capacity_monthly_volume": 10000.0,
                 },
                 "plan": [
-                    {"step_number": 1, "title": "Inspect Cash", "tool_name": "get_cash_position", "arguments": {}},
-                    {"step_number": 2, "title": "Inspect Working Capital", "tool_name": "get_working_capital", "arguments": {}},
+                    {
+                        "step_number": 1,
+                        "title": "Inspect Cash",
+                        "tool_name": "get_cash_position",
+                        "arguments": {},
+                    },
+                    {
+                        "step_number": 2,
+                        "title": "Inspect Working Capital",
+                        "tool_name": "get_working_capital",
+                        "arguments": {},
+                    },
                 ],
                 "missing_critical_inputs": [],
                 "follow_up_questions": [],
@@ -139,12 +163,14 @@ def test_business():
     biz_repo = PostgresBusinessRepository()
     cash_repo = PostgresIncomeExpenseRepository()
 
-    owner = user_repo.save({
-        "email": f"attribution_{uuid.uuid4().hex[:6]}@arthlens.org",
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    owner = user_repo.save(
+        {
+            "email": f"attribution_{uuid.uuid4().hex[:6]}@arthlens.org",
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     biz = Business(
         id=uuid.uuid4(),
         owner_id=owner,
@@ -156,15 +182,17 @@ def test_business():
     )
     biz_repo.create(biz)
 
-    cash_repo.create_income(IncomeRecord(
-        id=uuid.uuid4(),
-        business_id=biz.id,
-        category="Capital",
-        amount=Money.from_float(500000.0),
-        date=date.today(),
-        payment_method=PaymentMethod.BANK_TRANSFER,
-        description="Initial seed cash",
-    ))
+    cash_repo.create_income(
+        IncomeRecord(
+            id=uuid.uuid4(),
+            business_id=biz.id,
+            category="Capital",
+            amount=Money.from_float(500000.0),
+            date=date.today(),
+            payment_method=PaymentMethod.BANK_TRANSFER,
+            description="Initial seed cash",
+        )
+    )
     return {"owner": owner, "biz": biz}
 
 
@@ -172,7 +200,9 @@ def test_gemini_timeout_fallback_telemetry(test_business):
     """Verifies that on Gemini timeout, telemetry reports fallback_occurred=True and actual_provider=DETERMINISTIC_FALLBACK."""
     flaky = FlakyGeminiMock(failure_mode="timeout")
     agent = BusinessAgent(llm_client=flaky)
-    context = AgentExecutionContext(user_id=test_business["owner"], business_id=test_business["biz"].id)
+    context = AgentExecutionContext(
+        user_id=test_business["owner"], business_id=test_business["biz"].id
+    )
 
     res = agent.run_investigation(
         test_business["biz"].id,
@@ -194,7 +224,9 @@ def test_gemini_429_quota_exhaustion_telemetry(test_business):
     """Verifies that 429 quota exhaustion is accurately captured in telemetry."""
     flaky = FlakyGeminiMock(failure_mode="rate_limit_429")
     agent = BusinessAgent(llm_client=flaky)
-    context = AgentExecutionContext(user_id=test_business["owner"], business_id=test_business["biz"].id)
+    context = AgentExecutionContext(
+        user_id=test_business["owner"], business_id=test_business["biz"].id
+    )
 
     res = agent.run_investigation(
         test_business["biz"].id,
@@ -211,7 +243,9 @@ def test_gemini_schema_corruption_fallback_telemetry(test_business):
     """Verifies that malformed model outputs trigger deterministic fallback."""
     flaky = FlakyGeminiMock(failure_mode="schema_corruption")
     agent = BusinessAgent(llm_client=flaky)
-    context = AgentExecutionContext(user_id=test_business["owner"], business_id=test_business["biz"].id)
+    context = AgentExecutionContext(
+        user_id=test_business["owner"], business_id=test_business["biz"].id
+    )
 
     res = agent.run_investigation(
         test_business["biz"].id,
@@ -228,7 +262,9 @@ def test_financial_synthesis_uses_deterministic_rules(test_business):
     """Verifies financial facts are presented by deterministic rules after LLM planning."""
     flaky = FlakyGeminiMock(failure_mode="fail_synthesis_only")
     agent = BusinessAgent(llm_client=flaky)
-    context = AgentExecutionContext(user_id=test_business["owner"], business_id=test_business["biz"].id)
+    context = AgentExecutionContext(
+        user_id=test_business["owner"], business_id=test_business["biz"].id
+    )
 
     res = agent.run_investigation(
         test_business["biz"].id,
@@ -252,7 +288,9 @@ def test_underspecified_query_reports_insufficient_information_without_hallucina
     """Verifies that underspecified queries yield INSUFFICIENT_INFORMATION and data gaps without fabricated figures."""
     det_client = DeterministicStructuredLLMClient()
     agent = BusinessAgent(llm_client=det_client)
-    context = AgentExecutionContext(user_id=test_business["owner"], business_id=test_business["biz"].id)
+    context = AgentExecutionContext(
+        user_id=test_business["owner"], business_id=test_business["biz"].id
+    )
 
     # Vague query without machine cost or financial figures
     res = agent.run_investigation(

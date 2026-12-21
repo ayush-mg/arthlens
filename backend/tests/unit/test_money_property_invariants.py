@@ -5,16 +5,18 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Module 13: Financial Correctness, Invariants & Hypothesis Property Testing.
 """
 
-from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
 import uuid
+from datetime import date
+from decimal import Decimal
+
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import given
+from hypothesis import strategies as st
 
 from backend.arthlens.domain.business import (
-    Money,
     JournalEntry,
     JournalEntryLine,
+    Money,
     UnbalancedJournalEntryError,
 )
 
@@ -51,7 +53,9 @@ class TestMoneyPropertyInvariants:
         """Property: (a + b) - b == a."""
         assert (a + b) - b == a
 
-    @given(st.floats(min_value=-10000000, max_value=10000000, allow_nan=False, allow_infinity=False))
+    @given(
+        st.floats(min_value=-10000000, max_value=10000000, allow_nan=False, allow_infinity=False)
+    )
     def test_money_always_quantized_to_two_decimal_places(self, val: float):
         """Property: Money always quantizes to exactly 2 decimal places with zero float drift."""
         m = Money.from_float(val)
@@ -72,25 +76,29 @@ class TestGeneralLedgerInvariants:
         lines = []
         total = Decimal("0.00")
         for amt in line_amounts:
-            lines.append(JournalEntryLine(
-                id=uuid.uuid4(),
-                journal_entry_id=uuid.uuid4(),
-                account_code="1000",
-                account_name="Cash",
-                debit=Money(amt),
-                credit=Money.zero(),
-            ))
+            lines.append(
+                JournalEntryLine(
+                    id=uuid.uuid4(),
+                    journal_entry_id=uuid.uuid4(),
+                    account_code="1000",
+                    account_name="Cash",
+                    debit=Money(amt),
+                    credit=Money.zero(),
+                )
+            )
             total += amt
 
         # Add single balancing credit line
-        lines.append(JournalEntryLine(
-            id=uuid.uuid4(),
-            journal_entry_id=uuid.uuid4(),
-            account_code="4000",
-            account_name="Revenue",
-            debit=Money.zero(),
-            credit=Money(total),
-        ))
+        lines.append(
+            JournalEntryLine(
+                id=uuid.uuid4(),
+                journal_entry_id=uuid.uuid4(),
+                account_code="4000",
+                account_name="Revenue",
+                debit=Money.zero(),
+                credit=Money(total),
+            )
+        )
 
         # Balanced entry succeeds
         entry = JournalEntry(

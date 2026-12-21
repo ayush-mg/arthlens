@@ -5,15 +5,13 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Phase 4: Decision Intelligence Engine & Scenario Laboratory (Modules 8 & 9, UC-59 to UC-74).
 """
 
-from decimal import Decimal
 import json
-from types import SimpleNamespace
 import uuid
-import pytest
+from decimal import Decimal
+from types import SimpleNamespace
 
 from backend.arthlens.decision.engine import DecisionIntelligenceEngine
 from backend.arthlens.decision.models import (
-    DECISION_MODEL_REGISTRY,
     DecisionOutcome,
     evaluate_bulk_discount,
     evaluate_credit_term_extension,
@@ -53,13 +51,15 @@ class TestDecisionModels:
         assert len(res.graph_nodes) > 0
 
     def test_decimal_rounding_and_result_json_serialization(self):
-        result = evaluate_new_product_addition({
-            "selling_price": Decimal("2.005"),
-            "variable_cost": Decimal("1"),
-            "expected_monthly_volume": Decimal("1"),
-            "setup_cost": Decimal("0.01"),
-            "cannibalization_rate": Decimal("0"),
-        })
+        result = evaluate_new_product_addition(
+            {
+                "selling_price": Decimal("2.005"),
+                "variable_cost": Decimal("1"),
+                "expected_monthly_volume": Decimal("1"),
+                "setup_cost": Decimal("0.01"),
+                "cannibalization_rate": Decimal("0"),
+            }
+        )
 
         assert result.calculations["unit_contribution_margin"] == 1.01
         json.dumps(result.to_dict(), allow_nan=False)
@@ -72,7 +72,9 @@ class TestDecisionModels:
             def calculate_pnl(self, _business_id, _start_date, _end_date):
                 return SimpleNamespace(operating_profit_ebitda=Money(Decimal("195000.00")))
 
-        engine = DecisionIntelligenceEngine(decision_repo=object(), finance_engine=StubFinanceEngine())
+        engine = DecisionIntelligenceEngine(
+            decision_repo=object(), finance_engine=StubFinanceEngine()
+        )
         result = engine.evaluate_decision(
             business_id=uuid.uuid4(),
             model_id="MACHINE_OR_EQUIPMENT_PURCHASE",
@@ -341,4 +343,6 @@ class TestSimulationAndSensitivity:
             assert tornado[i]["swing"] >= tornado[i + 1]["swing"]
         # Unit price and unit variable cost are top drivers of cash flow
         top_params = [p["parameter"] for p in tornado[:3]]
-        assert any(p in top_params for p in ("unit_price", "unit_variable_cost", "capacity_monthly_volume"))
+        assert any(
+            p in top_params for p in ("unit_price", "unit_variable_cost", "capacity_monthly_volume")
+        )

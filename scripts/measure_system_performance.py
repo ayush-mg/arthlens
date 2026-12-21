@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import statistics
 import sys
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 # Ensure repository root is on sys.path
@@ -71,7 +71,7 @@ def measure_api_latencies(client: TestClient, iterations: int = 30) -> dict[str,
             if row:
                 token, _ = create_access_token(str(row[0]), str(row[1]), ["entrepreneur", "user"])
                 headers = {"Authorization": f"Bearer {token}"}
-    except (SQLAlchemyError, RuntimeError):
+    except SQLAlchemyError, RuntimeError:
         pass
 
     endpoints = [
@@ -177,11 +177,17 @@ def measure_database_query_timings(iterations: int = 30) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--iterations", type=int, default=30, help="Number of measurement trials per target.")
-    parser.add_argument("--output", type=Path, default=Path("scripts/system_performance_metrics.json"))
+    parser.add_argument(
+        "--iterations", type=int, default=30, help="Number of measurement trials per target."
+    )
+    parser.add_argument(
+        "--output", type=Path, default=Path("scripts/system_performance_metrics.json")
+    )
     args = parser.parse_args()
 
-    print(f"Executing ArthLens Business OS latency and job duration benchmarks ({args.iterations} trials)...")
+    print(
+        f"Executing ArthLens Business OS latency and job duration benchmarks ({args.iterations} trials)..."
+    )
     app = create_app()
     client = TestClient(app)
 
@@ -211,11 +217,17 @@ def main() -> int:
     print("\n==========================================================================")
     print("      ARTHLENS BUSINESS OS SYSTEM LATENCY & JOB DURATION BENCHMARK        ")
     print("==========================================================================")
-    for category, section in [("API Endpoints", api_metrics), ("Computational Jobs", job_metrics), ("Database Operations", db_metrics)]:
+    for category, section in [
+        ("API Endpoints", api_metrics),
+        ("Computational Jobs", job_metrics),
+        ("Database Operations", db_metrics),
+    ]:
         print(f"\n--- {category} ---")
         for name, metrics in section.items():
             if isinstance(metrics, dict) and "p50_ms" in metrics:
-                print(f"  {name:42} | p50: {metrics['p50_ms']:>6.2f} ms | p95: {metrics['p95_ms']:>6.2f} ms | max: {metrics['max_ms']:>6.2f} ms")
+                print(
+                    f"  {name:42} | p50: {metrics['p50_ms']:>6.2f} ms | p95: {metrics['p95_ms']:>6.2f} ms | max: {metrics['max_ms']:>6.2f} ms"
+                )
             else:
                 print(f"  {name}: {metrics}")
     print("==========================================================================")

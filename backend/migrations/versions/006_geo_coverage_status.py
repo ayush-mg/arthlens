@@ -13,11 +13,11 @@ Decouples geographic coverage semantics into three orthogonal dimensions:
 3. Analytical evidence status: analytical_status (ANALYSABLE, ANALYSIS_UNAVAILABLE)
 4. Adds historical census_code to geo_units for Census MDDS cross-referencing.
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "006_geo_coverage_status"
@@ -39,7 +39,9 @@ def upgrade() -> None:
     # Add analytical_status column
     op.add_column(
         "geo_units",
-        sa.Column("analytical_status", sa.Text(), nullable=False, server_default="ANALYSIS_UNAVAILABLE"),
+        sa.Column(
+            "analytical_status", sa.Text(), nullable=False, server_default="ANALYSIS_UNAVAILABLE"
+        ),
     )
 
     # Add census_code column
@@ -54,4 +56,3 @@ def downgrade() -> None:
     op.drop_column("geo_units", "analytical_status")
     op.drop_column("geo_units", "geometry_status")
     op.alter_column("geo_units", "coverage_status", server_default="FULL")
-

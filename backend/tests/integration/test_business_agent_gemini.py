@@ -10,30 +10,27 @@ Validates:
 5. Deterministic fallback on provider timeout or exception.
 """
 
-from datetime import date
-from typing import Any, Dict, Type, TypeVar
 import uuid
+from datetime import date
+from typing import Type, TypeVar
+
 import pytest
 from pydantic import BaseModel
 
 from backend.arthlens.agent.business_agent import (
     AgentExecutionContext,
     BusinessAgent,
-    CopilotPlanOutput,
-    CopilotSynthesisOutput,
-    StepPlanItem,
 )
-from backend.arthlens.agent.business_tools import BusinessToolRegistry
-from backend.arthlens.domain.interfaces import ILLMClient
 from backend.arthlens.domain.business import Business, IncomeRecord, Money, PaymentMethod
+from backend.arthlens.domain.interfaces import ILLMClient
 from backend.arthlens.infra.business_repositories import (
     PostgresBusinessRepository,
     PostgresIncomeExpenseRepository,
 )
 from backend.arthlens.infra.repositories import PostgresUserRepository
+from backend.arthlens.llm.provider import DeterministicStructuredLLMClient
 from backend.arthlens.security.password import hash_password
 from backend.arthlens.security.roles import Role
-from backend.arthlens.llm.provider import DeterministicStructuredLLMClient
 
 _T = TypeVar("_T", bound=BaseModel)
 
@@ -51,7 +48,9 @@ class MockGeminiClient(ILLMClient):
         self.recorded_prompts.append((task_type, prompt))
 
         if self.should_fail:
-            raise TimeoutError("Gemini API request timed out after 30.0s (Simulated network latency)")
+            raise TimeoutError(
+                "Gemini API request timed out after 30.0s (Simulated network latency)"
+            )
 
         if task_type == "business_copilot_planning":
             data = {
@@ -148,12 +147,14 @@ def test_business():
     cash_repo = PostgresIncomeExpenseRepository()
 
     email = f"gemini_test_{uuid.uuid4().hex[:8]}@arthlens.org"
-    owner_id = user_repo.save({
-        "email": email,
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    owner_id = user_repo.save(
+        {
+            "email": email,
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
 
     biz = Business(
         id=uuid.uuid4(),
@@ -191,7 +192,9 @@ class TestBusinessAgentGeminiIntegration:
         agent = BusinessAgent(llm_client=mock_gemini)
 
         query = "Can our bakery afford an ₹8 lakh rotary oven with 8,000 loaves volume?"
-        context = AgentExecutionContext(user_id=test_business["owner_id"], business_id=test_business["business_id"])
+        context = AgentExecutionContext(
+            user_id=test_business["owner_id"], business_id=test_business["business_id"]
+        )
         explicit_inputs = {
             "machine_cost": 800000.0,
             "down_payment": 160000.0,
@@ -203,7 +206,9 @@ class TestBusinessAgentGeminiIntegration:
             "current_monthly_volume": 8000.0,
             "capacity_monthly_volume": 12000.0,
         }
-        res = agent.run_investigation(test_business["business_id"], query, additional_context=explicit_inputs, context=context)
+        res = agent.run_investigation(
+            test_business["business_id"], query, additional_context=explicit_inputs, context=context
+        )
 
         # 1. Assert LLM provider is GEMINI_2_5
         assert res.llm_provider == "GEMINI_2_5"
@@ -241,7 +246,9 @@ class TestBusinessAgentGeminiIntegration:
         agent = BusinessAgent(llm_client=failing_gemini)
 
         query = "Can we purchase an ₹8 lakh oven?"
-        context = AgentExecutionContext(user_id=test_business["owner_id"], business_id=test_business["business_id"])
+        context = AgentExecutionContext(
+            user_id=test_business["owner_id"], business_id=test_business["business_id"]
+        )
         explicit_inputs = {
             "machine_cost": 800000.0,
             "down_payment": 160000.0,
@@ -253,7 +260,9 @@ class TestBusinessAgentGeminiIntegration:
             "current_monthly_volume": 8000.0,
             "capacity_monthly_volume": 12000.0,
         }
-        res = agent.run_investigation(test_business["business_id"], query, additional_context=explicit_inputs, context=context)
+        res = agent.run_investigation(
+            test_business["business_id"], query, additional_context=explicit_inputs, context=context
+        )
 
         # Provider must indicate deterministic fallback, NOT crashed
         assert res.llm_provider == "DETERMINISTIC_FALLBACK"
@@ -267,7 +276,9 @@ class TestBusinessAgentGeminiIntegration:
         """Verifies that follow-up queries retain parameters from the first turn via session_id."""
         mock_gemini = MockGeminiClient(should_fail=False)
         agent = BusinessAgent(llm_client=mock_gemini)
-        context = AgentExecutionContext(user_id=test_business["owner_id"], business_id=test_business["business_id"])
+        context = AgentExecutionContext(
+            user_id=test_business["owner_id"], business_id=test_business["business_id"]
+        )
         explicit_inputs = {
             "machine_cost": 800000.0,
             "down_payment": 160000.0,
@@ -312,10 +323,15 @@ class TestBusinessAgentGeminiIntegration:
             test_business["business_id"],
             "Should I buy a new packaging machine?",
             additional_context={},  # Zero context provided
-            context=AgentExecutionContext(user_id=test_business["owner_id"], business_id=test_business["business_id"]),
+            context=AgentExecutionContext(
+                user_id=test_business["owner_id"], business_id=test_business["business_id"]
+            ),
         )
 
         assert res.intent == "EQUIPMENT_PURCHASE_EVALUATION"
         # Follow-up questions must be populated
         assert len(res.follow_up_questions) > 0
-        assert any("loan" in q.lower() or "financing" in q.lower() or "interest" in q.lower() for q in res.follow_up_questions)
+        assert any(
+            "loan" in q.lower() or "financing" in q.lower() or "interest" in q.lower()
+            for q in res.follow_up_questions
+        )

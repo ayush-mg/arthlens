@@ -7,9 +7,14 @@ def test_user_query_and_structured_values_ground_agent_calculation_inputs():
         {"loan_tenure_months": 24},
     )
 
-    assert registry.ungrounded_numeric_fields({
-        "inputs": {"machine_cost": 50000, "interest_pct": 12, "loan_tenure_months": 24},
-    }) == []
+    assert (
+        registry.ungrounded_numeric_fields(
+            {
+                "inputs": {"machine_cost": 50000, "interest_pct": 12, "loan_tenure_months": 24},
+            }
+        )
+        == []
+    )
     assert registry.ungrounded_numeric_fields({"iterations": 1000}) == ["iterations"]
 
 
@@ -34,15 +39,17 @@ def test_evaluator_simulation_and_proposal_results_do_not_ground_later_numeric_i
     registry.add_read_result("analyze_goal_deviation", {"deviation_value": -2500})
     registry.add_read_result("propose_agent_action", {"target_value": 90000})
 
-    assert registry.ungrounded_numeric_fields({
-        "cash_available": 12500,
-        "revenue": 45000,
-        "cost": 3200,
-        "iterations": 77,
-        "plan": 56000,
-        "goal_gap": -2500,
-        "proposed_target": 90000,
-    }) == [
+    assert registry.ungrounded_numeric_fields(
+        {
+            "cash_available": 12500,
+            "revenue": 45000,
+            "cost": 3200,
+            "iterations": 77,
+            "plan": 56000,
+            "goal_gap": -2500,
+            "proposed_target": 90000,
+        }
+    ) == [
         "cash_available",
         "revenue",
         "cost",

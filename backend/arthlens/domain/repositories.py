@@ -14,11 +14,13 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 class RepositoryError(Exception):
     """Base exception for persistence and repository operations."""
+
     pass
 
 
 class UserAlreadyExistsError(RepositoryError):
     """Raised when attempting to create a user whose ID or email already exists."""
+
     pass
 
 

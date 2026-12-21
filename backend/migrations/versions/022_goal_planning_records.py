@@ -22,7 +22,9 @@ def upgrade() -> None:
         sa.Column("target_date", sa.Date(), nullable=False),
         sa.Column("target_value", sa.Numeric(14, 2), nullable=False),
         sa.Column("created_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.ForeignKeyConstraint(["business_id"], ["businesses.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["goal_id"], ["goals.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["created_by_user_id"], ["users.id"], ondelete="SET NULL"),
@@ -41,8 +43,12 @@ def upgrade() -> None:
         sa.Column("description", sa.Text(), nullable=False, server_default=""),
         sa.Column("status", sa.Text(), nullable=False, server_default="ACTIVE"),
         sa.Column("created_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.CheckConstraint("status IN ('ACTIVE','COMPLETED','CANCELLED')", name="check_goal_action_plan_status"),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.CheckConstraint(
+            "status IN ('ACTIVE','COMPLETED','CANCELLED')", name="check_goal_action_plan_status"
+        ),
         sa.ForeignKeyConstraint(["business_id"], ["businesses.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["goal_id"], ["goals.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["created_by_user_id"], ["users.id"], ondelete="SET NULL"),
@@ -63,11 +69,20 @@ def upgrade() -> None:
         sa.Column("priority", sa.SmallInteger(), nullable=False, server_default="3"),
         sa.Column("status", sa.Text(), nullable=False, server_default="TODO"),
         sa.Column("due_date", sa.Date(), nullable=True),
-        sa.Column("expected_financial_impact", sa.Numeric(14, 2), nullable=False, server_default="0.00"),
+        sa.Column(
+            "expected_financial_impact", sa.Numeric(14, 2), nullable=False, server_default="0.00"
+        ),
         sa.Column("created_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.CheckConstraint("status IN ('TODO','IN_PROGRESS','COMPLETED','BLOCKED')", name="check_goal_action_task_status"),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.CheckConstraint(
+            "status IN ('TODO','IN_PROGRESS','COMPLETED','BLOCKED')",
+            name="check_goal_action_task_status",
+        ),
         sa.CheckConstraint("priority BETWEEN 1 AND 5", name="check_goal_action_task_priority"),
         sa.ForeignKeyConstraint(["business_id"], ["businesses.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["goal_id"], ["goals.id"], ondelete="CASCADE"),
@@ -89,19 +104,38 @@ def upgrade() -> None:
         sa.Column("actual_value", sa.Numeric(14, 2), nullable=False),
         sa.Column("deviation_value", sa.Numeric(14, 2), nullable=False),
         sa.Column("status", sa.Text(), nullable=False),
-        sa.Column("explanation", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"),
-        sa.Column("evidence_items", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="[]"),
+        sa.Column(
+            "explanation",
+            postgresql.JSONB(astext_type=sa.Text()),
+            nullable=False,
+            server_default="{}",
+        ),
+        sa.Column(
+            "evidence_items",
+            postgresql.JSONB(astext_type=sa.Text()),
+            nullable=False,
+            server_default="[]",
+        ),
         sa.Column("created_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.CheckConstraint("status IN ('ON_TRACK','AT_RISK','BEHIND','ACHIEVED')", name="check_goal_progress_snapshot_status"),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.CheckConstraint(
+            "status IN ('ON_TRACK','AT_RISK','BEHIND','ACHIEVED')",
+            name="check_goal_progress_snapshot_status",
+        ),
         sa.ForeignKeyConstraint(["business_id"], ["businesses.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["goal_id"], ["goals.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["created_by_user_id"], ["users.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_goal_progress_snapshot_business_id", "goal_progress_snapshots", ["business_id"])
+    op.create_index(
+        "ix_goal_progress_snapshot_business_id", "goal_progress_snapshots", ["business_id"]
+    )
     op.create_index("ix_goal_progress_snapshot_goal_id", "goal_progress_snapshots", ["goal_id"])
-    op.create_index("ix_goal_progress_snapshot_goal_date", "goal_progress_snapshots", ["goal_id", "as_of_date"])
+    op.create_index(
+        "ix_goal_progress_snapshot_goal_date", "goal_progress_snapshots", ["goal_id", "as_of_date"]
+    )
 
 
 def downgrade() -> None:

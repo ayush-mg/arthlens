@@ -7,10 +7,10 @@ Phase 5: Agentic Gemini AI Layer (Strict Dispatch, Zero-Hallucination Execution)
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Optional
-import uuid
 
 from backend.arthlens.decision.engine import DecisionIntelligenceEngine
 from backend.arthlens.domain.business import BusinessRole
@@ -95,13 +95,21 @@ class BusinessToolRegistry:
     # Tool Implementations
     # ==========================================================================
 
-    def _register(self, name: str, description: str, parameters: Dict[str, Any], handler: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
+    def _register(
+        self,
+        name: str,
+        description: str,
+        parameters: Dict[str, Any],
+        handler: Callable[[Dict[str, Any]], Dict[str, Any]],
+    ) -> None:
         self._tools[name] = handler
-        self._tool_schemas.append({
-            "name": name,
-            "description": description,
-            "parameters": parameters,
-        })
+        self._tool_schemas.append(
+            {
+                "name": name,
+                "description": description,
+                "parameters": parameters,
+            }
+        )
 
     def _register_all_tools(self) -> None:
         # Tool 1: get_business_summary
@@ -111,7 +119,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -125,7 +136,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -139,9 +153,18 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
-                    "start_date": {"type": "string", "description": "Start date in YYYY-MM-DD format (optional)"},
-                    "end_date": {"type": "string", "description": "End date in YYYY-MM-DD format (optional)"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "description": "Start date in YYYY-MM-DD format (optional)",
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "description": "End date in YYYY-MM-DD format (optional)",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -155,8 +178,14 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
-                    "start_date": {"type": "string", "description": "Start date in YYYY-MM-DD format"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "description": "Start date in YYYY-MM-DD format",
+                    },
                     "end_date": {"type": "string", "description": "End date in YYYY-MM-DD format"},
                 },
                 "required": ["business_id"],
@@ -171,7 +200,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -185,7 +217,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -199,7 +234,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "customer_id": {"type": "string", "description": "UUID of the customer"},
                 },
                 "required": ["business_id", "customer_id"],
@@ -214,7 +252,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "supplier_id": {"type": "string", "description": "UUID of the supplier"},
                 },
                 "required": ["business_id", "supplier_id"],
@@ -229,7 +270,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "product_id": {"type": "string", "description": "UUID of the product"},
                 },
                 "required": ["business_id", "product_id"],
@@ -244,8 +288,14 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
-                    "low_stock_only": {"type": "boolean", "description": "Filter to low stock items only"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
+                    "low_stock_only": {
+                        "type": "boolean",
+                        "description": "Filter to low stock items only",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -261,7 +311,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "model_id": {"type": "string", "description": "Model identifier"},
                     "inputs": {"type": "object", "description": "Model parameters dictionary"},
                 },
@@ -277,10 +330,16 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "model_id": {"type": "string", "description": "Model identifier"},
                     "inputs": {"type": "object", "description": "Baseline parameters"},
-                    "uncertainty_params": {"type": "object", "description": "Parameters to perturb with std dev"},
+                    "uncertainty_params": {
+                        "type": "object",
+                        "description": "Parameters to perturb with std dev",
+                    },
                 },
                 "required": ["business_id", "model_id", "inputs"],
             },
@@ -294,10 +353,16 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "model_id": {"type": "string", "description": "Model identifier"},
                     "inputs": {"type": "object", "description": "Baseline parameters"},
-                    "target_output_metric": {"type": "string", "description": "Output metric to analyze"},
+                    "target_output_metric": {
+                        "type": "string",
+                        "description": "Output metric to analyze",
+                    },
                 },
                 "required": ["business_id", "model_id", "inputs", "target_output_metric"],
             },
@@ -311,7 +376,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -325,7 +393,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -339,7 +410,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "decision_model": {"type": "string", "description": "Target decision model"},
                     "supplied_inputs": {"type": "object", "description": "Currently known inputs"},
                 },
@@ -355,8 +429,14 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
-                    "inputs": {"type": "object", "description": "Explicit inputs required by the CASH_FLOW_PRESSURE evaluator"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
+                    "inputs": {
+                        "type": "object",
+                        "description": "Explicit inputs required by the CASH_FLOW_PRESSURE evaluator",
+                    },
                 },
                 "required": ["business_id", "inputs"],
             },
@@ -370,8 +450,14 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
-                    "inputs": {"type": "object", "description": "Explicit inputs required by the BUSINESS_VIABILITY evaluator"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
+                    "inputs": {
+                        "type": "object",
+                        "description": "Explicit inputs required by the BUSINESS_VIABILITY evaluator",
+                    },
                 },
                 "required": ["business_id", "inputs"],
             },
@@ -385,7 +471,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                 },
                 "required": ["business_id"],
             },
@@ -399,11 +488,23 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "scenario_id": {"type": "string", "description": "UUID of the saved scenario"},
-                    "iterations": {"type": "integer", "description": "Number of simulation iterations (1 to 100000)"},
-                    "random_seed": {"type": "integer", "description": "Explicit unsigned 64-bit random seed"},
-                    "distribution_config": {"type": "object", "description": "Optional explicit distribution overrides"},
+                    "iterations": {
+                        "type": "integer",
+                        "description": "Number of simulation iterations (1 to 100000)",
+                    },
+                    "random_seed": {
+                        "type": "integer",
+                        "description": "Explicit unsigned 64-bit random seed",
+                    },
+                    "distribution_config": {
+                        "type": "object",
+                        "description": "Optional explicit distribution overrides",
+                    },
                 },
                 "required": ["business_id", "scenario_id", "iterations", "random_seed"],
             },
@@ -417,7 +518,10 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "run_id": {"type": "string", "description": "UUID of the saved simulation run"},
                 },
                 "required": ["business_id", "run_id"],
@@ -432,9 +536,15 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "goal_id": {"type": "string", "description": "UUID of the saved goal"},
-                    "as_of_date": {"type": "string", "description": "Optional analysis date in YYYY-MM-DD format"},
+                    "as_of_date": {
+                        "type": "string",
+                        "description": "Optional analysis date in YYYY-MM-DD format",
+                    },
                 },
                 "required": ["business_id", "goal_id"],
             },
@@ -448,13 +558,19 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
                     "action_type": {
                         "type": "string",
                         "enum": ["CREATE_GOAL", "CREATE_TASK", "GENERATE_REPORT"],
                         "description": "Supported proposed action type",
                     },
-                    "payload": {"type": "object", "description": "Action details to be validated and stored pending explicit confirmation"},
+                    "payload": {
+                        "type": "object",
+                        "description": "Action details to be validated and stored pending explicit confirmation",
+                    },
                 },
                 "required": ["business_id", "action_type", "payload"],
             },
@@ -468,17 +584,44 @@ class BusinessToolRegistry:
             {
                 "type": "object",
                 "properties": {
-                    "business_id": {"type": "string", "description": "UUID of the business workspace"},
-                    "principal": {"type": "number", "description": "Principal loan or investment amount (e.g. 2000)"},
-                    "interest_rate_pct": {"type": "number", "description": "Annual loan interest rate percent (e.g. 10)"},
-                    "loan_tenure_years": {"type": "number", "description": "Loan repayment duration in years (e.g. 1)"},
-                    "expected_return": {"type": "number", "description": "Total expected return or future value (e.g. 4000)"},
-                    "return_horizon_years": {"type": "number", "description": "Investment return realization horizon in years (e.g. 4)"},
-                    "inflation_rate_pct": {"type": "number", "description": "Annual inflation rate percent (e.g. 6)"},
+                    "business_id": {
+                        "type": "string",
+                        "description": "UUID of the business workspace",
+                    },
+                    "principal": {
+                        "type": "number",
+                        "description": "Principal loan or investment amount (e.g. 2000)",
+                    },
+                    "interest_rate_pct": {
+                        "type": "number",
+                        "description": "Annual loan interest rate percent (e.g. 10)",
+                    },
+                    "loan_tenure_years": {
+                        "type": "number",
+                        "description": "Loan repayment duration in years (e.g. 1)",
+                    },
+                    "expected_return": {
+                        "type": "number",
+                        "description": "Total expected return or future value (e.g. 4000)",
+                    },
+                    "return_horizon_years": {
+                        "type": "number",
+                        "description": "Investment return realization horizon in years (e.g. 4)",
+                    },
+                    "inflation_rate_pct": {
+                        "type": "number",
+                        "description": "Annual inflation rate percent (e.g. 6)",
+                    },
                     "units": {"type": "number", "description": "Optional unit volume"},
-                    "unit_cost": {"type": "number", "description": "Optional unit production or purchase cost"},
+                    "unit_cost": {
+                        "type": "number",
+                        "description": "Optional unit production or purchase cost",
+                    },
                     "unit_price": {"type": "number", "description": "Optional unit selling price"},
-                    "fixed_costs": {"type": "number", "description": "Optional monthly or annual fixed costs"},
+                    "fixed_costs": {
+                        "type": "number",
+                        "description": "Optional monthly or annual fixed costs",
+                    },
                     "capex": {"type": "number", "description": "Optional capital expenditure"},
                 },
                 "required": ["business_id"],
@@ -519,14 +662,20 @@ class BusinessToolRegistry:
         b_id = uuid.UUID(str(args["business_id"]))
         u_id = uuid.UUID(str(args["user_id"]))
         self.business_service.verify_access(b_id, u_id)
-        s_date = date.fromisoformat(args["start_date"]) if args.get("start_date") else date.today() - timedelta(days=90)
+        s_date = (
+            date.fromisoformat(args["start_date"])
+            if args.get("start_date")
+            else date.today() - timedelta(days=90)
+        )
         e_date = date.fromisoformat(args["end_date"]) if args.get("end_date") else date.today()
         pnl = self.finance_engine.calculate_pnl(b_id, s_date, e_date).to_dict()
         rev = pnl.get("total_revenue", pnl.get("gross_sales", 0.0))
         opex = pnl.get("total_operating_expenses", 0.0)
         np = pnl.get("net_profit", 0.0)
         margin = pnl.get("net_margin_percent", 0.0)
-        pnl["summary_line"] = f"Period Revenue: ₹{rev:,.2f}, Operating Expenses: ₹{opex:,.2f}, Net Profit: ₹{np:,.2f}, Net Margin: {margin:.1f}%"
+        pnl["summary_line"] = (
+            f"Period Revenue: ₹{rev:,.2f}, Operating Expenses: ₹{opex:,.2f}, Net Profit: ₹{np:,.2f}, Net Margin: {margin:.1f}%"
+        )
         return pnl
 
     def _tool_get_cash_flow_statement(self, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -535,7 +684,11 @@ class BusinessToolRegistry:
         b_id = uuid.UUID(str(args["business_id"]))
         u_id = uuid.UUID(str(args["user_id"]))
         self.business_service.verify_access(b_id, u_id)
-        s_date = date.fromisoformat(args["start_date"]) if args.get("start_date") else date.today() - timedelta(days=90)
+        s_date = (
+            date.fromisoformat(args["start_date"])
+            if args.get("start_date")
+            else date.today() - timedelta(days=90)
+        )
         e_date = date.fromisoformat(args["end_date"]) if args.get("end_date") else date.today()
         return self.finance_engine.calculate_cash_flow(b_id, s_date, e_date).to_dict()
 
@@ -694,9 +847,18 @@ class BusinessToolRegistry:
         model = str(args.get("decision_model", ""))
         known = dict(args.get("supplied_inputs", {}))
         required_keys = {
-            "MACHINE_OR_EQUIPMENT_PURCHASE": ["machine_cost", "down_payment", "unit_price", "unit_variable_cost"],
+            "MACHINE_OR_EQUIPMENT_PURCHASE": [
+                "machine_cost",
+                "down_payment",
+                "unit_price",
+                "unit_variable_cost",
+            ],
             "NEW_PRODUCT_ADDITION": ["selling_price", "variable_cost", "expected_monthly_volume"],
-            "SUPPLIER_SWITCH_OR_CREDIT_TERMS": ["current_unit_price", "new_unit_price", "monthly_units"],
+            "SUPPLIER_SWITCH_OR_CREDIT_TERMS": [
+                "current_unit_price",
+                "new_unit_price",
+                "monthly_units",
+            ],
         }.get(model, ["cost", "revenue"])
 
         def _is_missing_or_non_positive(val: Any) -> bool:
@@ -704,13 +866,15 @@ class BusinessToolRegistry:
                 return True
             try:
                 parsed = Decimal(str(val))
-            except (InvalidOperation, ValueError, TypeError):
+            except InvalidOperation, ValueError, TypeError:
                 return True
             if not parsed.is_finite():
                 return True
             return parsed <= Decimal("0")
 
-        missing = [k for k in required_keys if k not in known or _is_missing_or_non_positive(known[k])]
+        missing = [
+            k for k in required_keys if k not in known or _is_missing_or_non_positive(known[k])
+        ]
         has_gaps = len(missing) > 0
         questions = [f"What is the expected {k.replace('_', ' ')}?" for k in missing]
 
@@ -723,7 +887,12 @@ class BusinessToolRegistry:
 
     @staticmethod
     def _finance_edit_roles() -> List[BusinessRole]:
-        return [BusinessRole.OWNER, BusinessRole.ADMIN, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT]
+        return [
+            BusinessRole.OWNER,
+            BusinessRole.ADMIN,
+            BusinessRole.MANAGER,
+            BusinessRole.ACCOUNTANT,
+        ]
 
     def _tool_evaluate_cash_flow_pressure(self, args: Dict[str, Any]) -> Dict[str, Any]:
         if not args.get("user_id"):
@@ -754,6 +923,7 @@ class BusinessToolRegistry:
         service = self.inventory_cost_service
         if service is None:
             from backend.arthlens.services.inventory_cost_service import InventoryCostService
+
             service = InventoryCostService()
             self.inventory_cost_service = service
         result = service.list_unreconciled_inventory_movements(b_id)
@@ -766,6 +936,7 @@ class BusinessToolRegistry:
         u_id = uuid.UUID(str(args["user_id"]))
         self.business_service.verify_access(b_id, u_id, self._finance_edit_roles())
         from decimal import InvalidOperation
+
         try:
             iterations_decimal = Decimal(str(args["iterations"]))
             seed_decimal = Decimal(str(args["random_seed"]))
@@ -779,11 +950,12 @@ class BusinessToolRegistry:
             ):
                 raise ValueError
             iterations, random_seed = int(iterations_decimal), int(seed_decimal)
-        except (InvalidOperation, TypeError, ValueError, KeyError):
+        except InvalidOperation, TypeError, ValueError, KeyError:
             return {"error": "iterations and random_seed must be integers", "status": "FAILED"}
         service = self.scenario_service
         if service is None:
             from backend.arthlens.services.scenario_service import get_scenario_service
+
             service = get_scenario_service()
             self.scenario_service = service
         return service.run_monte_carlo(
@@ -804,6 +976,7 @@ class BusinessToolRegistry:
         service = self.scenario_service
         if service is None:
             from backend.arthlens.services.scenario_service import get_scenario_service
+
             service = get_scenario_service()
             self.scenario_service = service
         return service.replay(b_id, uuid.UUID(str(args["run_id"])))
@@ -818,6 +991,7 @@ class BusinessToolRegistry:
         service = self.goal_planning_service
         if service is None:
             from backend.arthlens.services.goal_planning_service import get_goal_planning_service
+
             service = get_goal_planning_service()
             self.goal_planning_service = service
         return service.evaluate_goal_progress(
@@ -832,13 +1006,17 @@ class BusinessToolRegistry:
             return {"error": "Authentication required: user_id is mandatory", "status": "FAILED"}
         session_id = args.get("_trusted_session_id")
         if not session_id:
-            return {"error": "An authenticated agent session is required to propose an action", "status": "FAILED"}
+            return {
+                "error": "An authenticated agent session is required to propose an action",
+                "status": "FAILED",
+            }
         b_id = uuid.UUID(str(args["business_id"]))
         u_id = uuid.UUID(str(args["user_id"]))
         self.business_service.verify_access(b_id, u_id, self._finance_edit_roles())
         service = self.agent_action_service
         if service is None:
             from backend.arthlens.services.agent_action_service import get_agent_action_service
+
             service = get_agent_action_service()
             self.agent_action_service = service
         proposal = service.create(
@@ -849,7 +1027,10 @@ class BusinessToolRegistry:
             dict(args.get("payload") or {}),
         )
         if proposal.get("status") != "PENDING_CONFIRMATION":
-            return {"error": "Action service did not create a confirmation-gated proposal", "status": "ERROR"}
+            return {
+                "error": "Action service did not create a confirmation-gated proposal",
+                "status": "ERROR",
+            }
         return proposal
 
     @staticmethod
@@ -858,7 +1039,7 @@ class BusinessToolRegistry:
             return None
         try:
             parsed = Decimal(str(val))
-        except (InvalidOperation, ValueError, TypeError):
+        except InvalidOperation, ValueError, TypeError:
             return None
         return parsed if parsed.is_finite() else None
 
@@ -872,7 +1053,9 @@ class BusinessToolRegistry:
         raw_principal = args.get("principal", args.get("loan_amount", args.get("loan_principal")))
         raw_interest = args.get("interest_rate_pct", args.get("loan_interest_rate_pct"))
         raw_tenure = args.get("loan_tenure_years")
-        raw_return = args.get("expected_return", args.get("future_value", args.get("investment_return")))
+        raw_return = args.get(
+            "expected_return", args.get("future_value", args.get("investment_return"))
+        )
         raw_horizon = args.get("return_horizon_years", args.get("investment_horizon_years"))
         raw_inflation = args.get("inflation_rate_pct")
 
@@ -904,11 +1087,21 @@ class BusinessToolRegistry:
                 "missing_inputs": missing_inputs,
             }
 
-        assert principal is not None and interest_rate_pct is not None and loan_tenure_years is not None
-        assert expected_return is not None and return_horizon_years is not None and inflation_rate_pct is not None
+        assert (
+            principal is not None
+            and interest_rate_pct is not None
+            and loan_tenure_years is not None
+        )
+        assert (
+            expected_return is not None
+            and return_horizon_years is not None
+            and inflation_rate_pct is not None
+        )
 
         cash_pos = self.business_service.get_cash_position(b_id, u_id)
-        workspace_liquid_cash = self._parse_decimal_arg(cash_pos.get("total_liquidity", 0)) or Decimal("0")
+        workspace_liquid_cash = self._parse_decimal_arg(
+            cash_pos.get("total_liquidity", 0)
+        ) or Decimal("0")
 
         hundred = Decimal("100")
         one = Decimal("1")
@@ -919,10 +1112,14 @@ class BusinessToolRegistry:
         interest_cost = total_repayment - principal
         nominal_net_profit = expected_return - total_repayment
         annualized_cagr_pct = (
-            (((expected_return / principal) ** (one / return_horizon_years)) - one) * hundred
+            ((expected_return / principal) ** (one / return_horizon_years)) - one
+        ) * hundred
+        inflation_adjusted_return = expected_return / (
+            (one + inflation_rate_pct / hundred) ** return_horizon_years
         )
-        inflation_adjusted_return = expected_return / ((one + inflation_rate_pct / hundred) ** return_horizon_years)
-        discounted_repayment = total_repayment / ((one + inflation_rate_pct / hundred) ** loan_tenure_years)
+        discounted_repayment = total_repayment / (
+            (one + inflation_rate_pct / hundred) ** loan_tenure_years
+        )
         real_npv = inflation_adjusted_return - discounted_repayment
         liquidity_coverage = bool(workspace_liquid_cash >= total_repayment)
 
@@ -948,10 +1145,20 @@ class BusinessToolRegistry:
             "workspace_liquid_cash": float(workspace_liquid_cash.quantize(q2)),
             "liquidity_coverage": liquidity_coverage,
             "verdict": verdict,
-            "units": float((self._parse_decimal_arg(args.get("units")) or Decimal("0")).quantize(q2)),
-            "unit_cost": float((self._parse_decimal_arg(args.get("unit_cost")) or Decimal("0")).quantize(q2)),
-            "unit_price": float((self._parse_decimal_arg(args.get("unit_price")) or Decimal("0")).quantize(q2)),
-            "fixed_costs": float((self._parse_decimal_arg(args.get("fixed_costs")) or Decimal("0")).quantize(q2)),
-            "capex": float((self._parse_decimal_arg(args.get("capex")) or Decimal("0")).quantize(q2)),
+            "units": float(
+                (self._parse_decimal_arg(args.get("units")) or Decimal("0")).quantize(q2)
+            ),
+            "unit_cost": float(
+                (self._parse_decimal_arg(args.get("unit_cost")) or Decimal("0")).quantize(q2)
+            ),
+            "unit_price": float(
+                (self._parse_decimal_arg(args.get("unit_price")) or Decimal("0")).quantize(q2)
+            ),
+            "fixed_costs": float(
+                (self._parse_decimal_arg(args.get("fixed_costs")) or Decimal("0")).quantize(q2)
+            ),
+            "capex": float(
+                (self._parse_decimal_arg(args.get("capex")) or Decimal("0")).quantize(q2)
+            ),
             "status": "SUCCESS",
         }

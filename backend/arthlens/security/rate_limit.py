@@ -10,9 +10,9 @@ Implements:
 - Per-IP and per-user window throttling.
 """
 
+import threading
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta, timezone
-import threading
 from typing import Callable, Optional, Tuple
 
 from sqlalchemy import text
@@ -54,7 +54,7 @@ class InMemoryRateLimiter(RateLimiter):
     """Thread-safe in-memory rate limiter using sliding fixed windows."""
 
     def __init__(self) -> None:
-        self._buckets = {}
+        self._buckets: dict[str, Tuple[int, datetime]] = {}
         self._lock = threading.Lock()
 
     def check_rate_limit(

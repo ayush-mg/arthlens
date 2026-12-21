@@ -5,8 +5,9 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Phase 4: Decision Intelligence Engine & Scenario Laboratory (Modules 8 & 9, UC-59 to UC-74).
 """
 
-from datetime import date, timedelta
 import uuid
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -29,12 +30,14 @@ def auth_user():
     repo = PostgresUserRepository()
     email = f"decision_lead_{uuid.uuid4().hex[:8]}@arthlens.org"
     password_hash = hash_password("ValidPassword2026!")
-    user_id = repo.save({
-        "email": email,
-        "password_hash": password_hash,
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = repo.save(
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(str(user_id), email, [Role.ENTREPRENEUR.value])
     return {
         "id": str(user_id),
@@ -114,7 +117,11 @@ class TestDecisionIntelligenceAPI:
         }
         scenario_response = client.post(
             f"/businesses/{business_id}/scenarios",
-            json={"name": "Baseline v1", "description": "Version and replay contract", "assumptions": assumptions},
+            json={
+                "name": "Baseline v1",
+                "description": "Version and replay contract",
+                "assumptions": assumptions,
+            },
             headers=auth_user["headers"],
         )
         assert scenario_response.status_code == 200, scenario_response.text
@@ -296,7 +303,10 @@ class TestDecisionIntelligenceAPI:
         assert sim_data["iterations"] == 1000
         assert sim_data["random_seed"] == 2026
         assert "stochastic_metrics" in sim_data
-        assert sim_data["baseline_calculations"]["post_purchase_cash_liquidity"] == eval_data["calculations"]["post_purchase_cash_liquidity"]
+        assert (
+            sim_data["baseline_calculations"]["post_purchase_cash_liquidity"]
+            == eval_data["calculations"]["post_purchase_cash_liquidity"]
+        )
         cf_metric = sim_data["stochastic_metrics"]["net_monthly_cash_flow_after_emi"]
         assert cf_metric["p10_downside"] <= cf_metric["p50_median"] <= cf_metric["p90_upside"]
         assert sim_data["shortfall_risk_probability_percent"] <= 5.0  # very safe decision
@@ -320,7 +330,9 @@ class TestDecisionIntelligenceAPI:
         assert tornado[0]["swing"] >= tornado[1]["swing"]
 
         # 6. Verify audit history in PostgreSQL
-        hist_res = client.get(f"/businesses/{biz_id}/decisions/history", headers=auth_user["headers"])
+        hist_res = client.get(
+            f"/businesses/{biz_id}/decisions/history", headers=auth_user["headers"]
+        )
         assert hist_res.status_code == 200
         history = hist_res.json()
         assert len(history) >= 1

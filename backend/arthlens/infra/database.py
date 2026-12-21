@@ -16,6 +16,7 @@ from backend.arthlens.infra.config import get_database_url
 
 class Base(DeclarativeBase):
     """Base declarative class for all ArthLens SQLAlchemy models."""
+
     pass
 
 
@@ -44,6 +45,7 @@ def assert_safe_test_database(conn_or_engine, expected_test_db: Optional[str] = 
     - Rejects any database that does not exactly equal the configured test database (substring matches forbidden).
     """
     from sqlalchemy import text
+
     from backend.arthlens.infra.config import (
         get_configured_development_database_name,
         get_configured_test_database_name,
@@ -56,7 +58,9 @@ def assert_safe_test_database(conn_or_engine, expected_test_db: Optional[str] = 
         current_db = conn_or_engine.execute(text("SELECT current_database();")).scalar()
 
     if not current_db or not str(current_db).strip():
-        raise RuntimeError("CRITICAL SAFETY VIOLATION: Unable to determine current database name (null or empty).")
+        raise RuntimeError(
+            "CRITICAL SAFETY VIOLATION: Unable to determine current database name (null or empty)."
+        )
 
     current_db = str(current_db).strip()
     if expected_test_db is not None:

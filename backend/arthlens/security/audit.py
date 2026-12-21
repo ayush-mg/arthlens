@@ -5,11 +5,9 @@ Authoritative Reference: ArthLens Build Handbook v1.0 (Part 11, Part 13.1 P1-6).
 Phase: P1-6 (Authentication, Roles, RBAC, Audit Events and Rate Limiting).
 """
 
-from datetime import datetime, timezone
 import hashlib
-import json
-from typing import Any, Callable, Dict, List, Optional, Union
 import uuid
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
@@ -17,16 +15,17 @@ from sqlalchemy.orm import Session
 from backend.arthlens.infra.database import get_session_factory
 from backend.arthlens.infra.models import AuditEventModel
 
-
-SENSITIVE_FIELD_NAMES = frozenset([
-    "password",
-    "password_hash",
-    "token",
-    "secret",
-    "authorization",
-    "api_key",
-    "cookie",
-])
+SENSITIVE_FIELD_NAMES = frozenset(
+    [
+        "password",
+        "password_hash",
+        "token",
+        "secret",
+        "authorization",
+        "api_key",
+        "cookie",
+    ]
+)
 
 
 class AuditService:
@@ -81,7 +80,7 @@ class AuditService:
             else:
                 try:
                     actor_uuid = uuid.UUID(str(actor))
-                except (ValueError, AttributeError):
+                except ValueError, AttributeError:
                     actor_uuid = None
 
         sanitized_payload = self._sanitize_payload(payload or {})
@@ -90,13 +89,15 @@ class AuditService:
             nonlocal prev_hash
             # If prev_hash not provided, chain from the latest audit event in the table
             if prev_hash is None:
-                latest = db_session.execute(
+                latest: Any = db_session.execute(
                     select(AuditEventModel.id, AuditEventModel.timestamp)
                     .order_by(desc(AuditEventModel.id))
                     .limit(1)
                 ).first()
                 if latest:
-                    prev_hash = hashlib.sha256(f"{latest[0]}:{latest[1]}".encode("utf-8")).hexdigest()
+                    prev_hash = hashlib.sha256(
+                        f"{latest[0]}:{latest[1]}".encode("utf-8")
+                    ).hexdigest()
                 else:
                     prev_hash = "GENESIS"
 
@@ -117,7 +118,9 @@ class AuditService:
             with db_session.begin():
                 return _record(db_session)
 
-    def list_events(self, limit: int = 100, offset: int = 0, target_prefix: Optional[str] = None) -> List[Dict[str, Any]]:
+    def list_events(
+        self, limit: int = 100, offset: int = 0, target_prefix: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
         """Retrieve audit events ordered by timestamp descending for administrative inspection."""
         with self._get_session() as session:
             stmt = select(AuditEventModel)

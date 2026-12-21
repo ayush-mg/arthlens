@@ -3,11 +3,16 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from backend.arthlens.domain.business import Money
-from backend.arthlens.services.goal_planning_service import GoalDeviationAnalyzer, GoalPlanningService
+from backend.arthlens.services.goal_planning_service import (
+    GoalDeviationAnalyzer,
+    GoalPlanningService,
+)
 
 
 def test_goal_plan_interpolates_between_milestones():
-    goal = SimpleNamespace(start_date=date(2026, 1, 1), target_date=date(2026, 1, 11), target_value=Decimal("200"))
+    goal = SimpleNamespace(
+        start_date=date(2026, 1, 1), target_date=date(2026, 1, 11), target_value=Decimal("200")
+    )
     milestones = [SimpleNamespace(target_date=date(2026, 1, 11), target_value=Decimal("200"))]
 
     planned = GoalPlanningService._planned_value(goal, milestones, date(2026, 1, 6))

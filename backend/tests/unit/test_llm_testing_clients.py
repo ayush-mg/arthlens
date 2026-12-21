@@ -1,11 +1,12 @@
 import pytest
+from pydantic import BaseModel, ConfigDict
+
 from backend.arthlens.llm.testing import (
     FakeLLMClient,
     LLMFixtureError,
     ReplayLLMClient,
     ReplayTrace,
 )
-from pydantic import BaseModel, ConfigDict
 
 
 class GoalResult(BaseModel):
@@ -22,9 +23,7 @@ class OtherResult(BaseModel):
 
 @pytest.mark.unit
 def test_fake_client_validates_and_consumes_task_specific_responses():
-    client = FakeLLMClient(
-        {"goal_interpretation": [{"goal": "open a bakery"}]}
-    )
+    client = FakeLLMClient({"goal_interpretation": [{"goal": "open a bakery"}]})
 
     assert client.generate_structured(
         "interpret this objective",

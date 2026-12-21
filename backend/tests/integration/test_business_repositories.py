@@ -2,21 +2,19 @@
 Integration tests for Business Operating System Repositories against PostgreSQL.
 """
 
+import uuid
 from datetime import date
 from decimal import Decimal
-import uuid
+
 import pytest
 
 from backend.arthlens.domain.business import (
     Business,
     BusinessRole,
     Customer,
-    DecisionEvaluation,
-    DecisionOutcome,
     ExpenseCategory,
     ExpenseRecord,
     Goal,
-    GoalStatus,
     GoalType,
     IncomeRecord,
     InventoryBalance,
@@ -29,9 +27,6 @@ from backend.arthlens.domain.business import (
     PaymentMethod,
     PaymentType,
     Product,
-    Purchase,
-    PurchaseItem,
-    PurchaseStatus,
     SalesInvoice,
     SalesInvoiceItem,
     Supplier,
@@ -39,13 +34,11 @@ from backend.arthlens.domain.business import (
 from backend.arthlens.infra.business_repositories import (
     PostgresBusinessRepository,
     PostgresCustomerRepository,
-    PostgresDecisionEvaluationRepository,
     PostgresGoalRepository,
     PostgresIncomeExpenseRepository,
     PostgresInventoryRepository,
     PostgresPaymentRepository,
     PostgresProductRepository,
-    PostgresPurchaseRepository,
     PostgresSalesInvoiceRepository,
     PostgresSupplierRepository,
 )
@@ -57,11 +50,13 @@ from backend.arthlens.security.password import hash_password
 def test_user():
     user_repo = PostgresUserRepository()
     unique_email = f"owner.{uuid.uuid4().hex[:8]}@arthlens.test"
-    user_id = user_repo.save({
-        "email": unique_email,
-        "password_hash": hash_password("TestPassword123!"),
-        "roles": ["ENTREPRENEUR"],
-    })
+    user_id = user_repo.save(
+        {
+            "email": unique_email,
+            "password_hash": hash_password("TestPassword123!"),
+            "roles": ["ENTREPRENEUR"],
+        }
+    )
     return uuid.UUID(user_id)
 
 
@@ -97,7 +92,9 @@ def test_business_and_membership_lifecycle(test_user):
 def test_customer_supplier_and_khata_persistence(test_user):
     biz_repo = PostgresBusinessRepository()
     biz_id = uuid.uuid4()
-    biz_repo.create(Business(id=biz_id, owner_id=test_user, name="Agro Mills", industry="Food Processing"))
+    biz_repo.create(
+        Business(id=biz_id, owner_id=test_user, name="Agro Mills", industry="Food Processing")
+    )
 
     cust_repo = PostgresCustomerRepository()
     cid = uuid.uuid4()
@@ -141,7 +138,11 @@ def test_customer_supplier_and_khata_persistence(test_user):
 def test_product_and_inventory_stock_movements(test_user):
     biz_repo = PostgresBusinessRepository()
     biz_id = uuid.uuid4()
-    biz_repo.create(Business(id=biz_id, owner_id=test_user, name="Spice Processing Unit", industry="Food Processing"))
+    biz_repo.create(
+        Business(
+            id=biz_id, owner_id=test_user, name="Spice Processing Unit", industry="Food Processing"
+        )
+    )
 
     prod_repo = PostgresProductRepository()
     pid = uuid.uuid4()
@@ -200,7 +201,9 @@ def test_product_and_inventory_stock_movements(test_user):
 def test_sales_invoice_and_payment_flow(test_user):
     biz_repo = PostgresBusinessRepository()
     biz_id = uuid.uuid4()
-    biz_repo.create(Business(id=biz_id, owner_id=test_user, name="Modern Bakery", industry="Food & Beverage"))
+    biz_repo.create(
+        Business(id=biz_id, owner_id=test_user, name="Modern Bakery", industry="Food & Beverage")
+    )
 
     cust_repo = PostgresCustomerRepository()
     cid = uuid.uuid4()
@@ -271,7 +274,9 @@ def test_sales_invoice_and_payment_flow(test_user):
 def test_income_expenses_and_goals(test_user):
     biz_repo = PostgresBusinessRepository()
     biz_id = uuid.uuid4()
-    biz_repo.create(Business(id=biz_id, owner_id=test_user, name="Solar Tech Solutions", industry="Energy"))
+    biz_repo.create(
+        Business(id=biz_id, owner_id=test_user, name="Solar Tech Solutions", industry="Energy")
+    )
 
     ie_repo = PostgresIncomeExpenseRepository()
     # Income

@@ -17,7 +17,7 @@ Follows GoF patterns identified in Section 5.2:
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -132,6 +132,7 @@ class RuleVisitor(ABC):
     Note: Base class declares no abstract methods per Handbook 5.1 skeleton;
     concrete visitors implement node-specific visit methods (e.g., visit_leaf).
     """
+
     pass
 
 
@@ -144,6 +145,7 @@ class SpecResult:
         'Each returns a result object with pass/fail, the offending quantity id,
         and a human-readable reason (shown in the Agent Console).'
     """
+
     passed: bool
     spec_name: str
     offending_quantity_id: Optional[str] = None
@@ -283,4 +285,5 @@ class Repository(ABC):
     Note: Skeletons in Handbook 5.1 declare no abstract methods (pass); specific
     crud/retrieval methods are introduced per aggregate in P1-5.
     """
+
     pass

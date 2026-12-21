@@ -7,17 +7,17 @@ Phase 1: Domain and Infrastructure (OOM, Invariant Enforcement, Value Objects).
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-from typing import Any, Dict, List, Optional, Tuple
-import uuid
-
+from typing import Any, Dict, List, Optional
 
 # ==============================================================================
 # 1. Enums
 # ==============================================================================
+
 
 class BusinessRole(str, Enum):
     OWNER = "OWNER"
@@ -118,12 +118,14 @@ class DecisionOutcome(str, Enum):
 # 2. Value Objects
 # ==============================================================================
 
+
 @dataclass(frozen=True)
 class Money:
     """
     Immutable decimal-safe monetary representation.
     Guarantees two decimal places and exact mathematical rounding.
     """
+
     amount: Decimal
     currency: str = "INR"
 
@@ -146,14 +148,18 @@ class Money:
     def __add__(self, other: Any) -> Money:
         if isinstance(other, Money):
             if self.currency != other.currency:
-                raise ValueError(f"Cannot add different currencies: {self.currency} and {other.currency}")
+                raise ValueError(
+                    f"Cannot add different currencies: {self.currency} and {other.currency}"
+                )
             return Money(self.amount + other.amount, self.currency)
         return Money(self.amount + Decimal(str(other)), self.currency)
 
     def __sub__(self, other: Any) -> Money:
         if isinstance(other, Money):
             if self.currency != other.currency:
-                raise ValueError(f"Cannot subtract different currencies: {self.currency} and {other.currency}")
+                raise ValueError(
+                    f"Cannot subtract different currencies: {self.currency} and {other.currency}"
+                )
             return Money(self.amount - other.amount, self.currency)
         return Money(self.amount - Decimal(str(other)), self.currency)
 
@@ -228,6 +234,7 @@ class Money:
 @dataclass(frozen=True)
 class Percentage:
     """Immutable percentage representation (e.g. 18.0 for 18%)."""
+
     value: Decimal
 
     def __post_init__(self):
@@ -245,12 +252,15 @@ class Percentage:
 @dataclass(frozen=True)
 class DateRange:
     """Immutable date span for financial reporting and planning."""
+
     start_date: date
     end_date: date
 
     def __post_init__(self):
         if self.start_date > self.end_date:
-            raise ValueError(f"start_date ({self.start_date}) cannot be after end_date ({self.end_date})")
+            raise ValueError(
+                f"start_date ({self.start_date}) cannot be after end_date ({self.end_date})"
+            )
 
     @property
     def duration_days(self) -> int:
@@ -264,9 +274,11 @@ class DateRange:
 # 3. Domain Entities
 # ==============================================================================
 
+
 @dataclass
 class Business:
     """Primary tenant boundary entity."""
+
     id: uuid.UUID
     owner_id: uuid.UUID
     name: str
@@ -291,6 +303,7 @@ class Business:
 @dataclass
 class BusinessMembership:
     """Role-based user association with a specific business workspace."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     user_id: uuid.UUID
@@ -302,6 +315,7 @@ class BusinessMembership:
 @dataclass
 class Customer:
     """Customer entity with running credit ledger balance."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     name: str
@@ -324,6 +338,7 @@ class Customer:
 @dataclass
 class Supplier:
     """Supplier entity with running payable ledger balance."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     name: str
@@ -346,6 +361,7 @@ class Supplier:
 @dataclass
 class Product:
     """Inventory item definition."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     sku: str
@@ -362,6 +378,7 @@ class Product:
 @dataclass
 class InventoryBalance:
     """Current on-hand stock and weighted average valuation."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     product_id: uuid.UUID
@@ -384,7 +401,9 @@ class InventoryBalance:
         if qty <= 0:
             raise ValueError("Deduction quantity must be strictly positive")
         if not allow_negative and self.quantity_on_hand < qty:
-            raise ValueError(f"Insufficient stock on hand: requested {qty}, available {self.quantity_on_hand}")
+            raise ValueError(
+                f"Insufficient stock on hand: requested {qty}, available {self.quantity_on_hand}"
+            )
         new_qty = self.quantity_on_hand - qty
         self.quantity_on_hand = new_qty
         self.total_valuation = self.unit_cost * new_qty if new_qty > 0 else Money.zero()
@@ -394,6 +413,7 @@ class InventoryBalance:
 @dataclass
 class InventoryMovement:
     """Immutable audit trail for physical inventory changes."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     product_id: uuid.UUID
@@ -417,6 +437,7 @@ class InventoryMovement:
 @dataclass
 class SalesInvoiceItem:
     """Line item in a customer sales invoice."""
+
     id: uuid.UUID
     invoice_id: uuid.UUID
     product_id: Optional[uuid.UUID]
@@ -437,6 +458,7 @@ class SalesInvoiceItem:
 @dataclass
 class SalesInvoice:
     """Customer billing invoice entity."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     customer_id: Optional[uuid.UUID]
@@ -470,6 +492,7 @@ class SalesInvoice:
 @dataclass
 class PurchaseItem:
     """Line item in a supplier purchase bill."""
+
     id: uuid.UUID
     purchase_id: uuid.UUID
     product_id: Optional[uuid.UUID]
@@ -488,6 +511,7 @@ class PurchaseItem:
 @dataclass
 class Purchase:
     """Supplier procurement purchase record."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     supplier_id: Optional[uuid.UUID]
@@ -523,6 +547,7 @@ class Purchase:
 @dataclass
 class PurchaseReturnItem:
     """A returned quantity tied to one immutable original purchase line."""
+
     id: uuid.UUID
     purchase_return_id: uuid.UUID
     purchase_item_id: uuid.UUID
@@ -537,6 +562,7 @@ class PurchaseReturnItem:
 @dataclass
 class PurchaseReturn:
     """Posted supplier return with its original-line allocations and settlement."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     purchase_id: uuid.UUID
@@ -556,6 +582,7 @@ class PurchaseReturn:
 @dataclass
 class Payment:
     """Inflow or outflow financial transaction record."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     party_type: PartyType
@@ -574,6 +601,7 @@ class Payment:
 @dataclass
 class IncomeRecord:
     """Direct or miscellaneous business revenue receipt."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     category: str
@@ -587,6 +615,7 @@ class IncomeRecord:
 @dataclass
 class ExpenseRecord:
     """Business operating or administrative expenditure."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     category: ExpenseCategory
@@ -601,6 +630,7 @@ class ExpenseRecord:
 @dataclass
 class Goal:
     """Business performance and growth milestone target."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     goal_type: GoalType
@@ -624,6 +654,7 @@ class Goal:
 @dataclass
 class DecisionEvaluation:
     """Immutable audit record of a decision graph evaluation outcome."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     model_id: str
@@ -641,12 +672,15 @@ class DecisionEvaluation:
     causal_graph: Dict[str, Any] = field(default_factory=dict)
     evidence_items: List[Dict[str, Any]] = field(default_factory=list)
 
+
 # ==============================================================================
 # 11. Double-Entry General Ledger & Financial Periods (Part 10.1, UC-28, UC-29)
 # ==============================================================================
 
+
 class UnbalancedJournalEntryError(ValueError):
     """Raised when journal entry debits do not strictly equal credits."""
+
     pass
 
 
@@ -692,6 +726,7 @@ ACCOUNT_NAMES = {
 @dataclass
 class JournalEntryLine:
     """Individual debit or credit posting in a balanced double-entry journal entry."""
+
     id: uuid.UUID
     journal_entry_id: uuid.UUID
     account_code: str
@@ -712,6 +747,7 @@ class JournalEntryLine:
 @dataclass
 class JournalEntry:
     """Authoritative double-entry general ledger journal transaction."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     entry_number: str
@@ -760,6 +796,7 @@ class FinancialPeriodStatus(str, Enum):
 @dataclass
 class FinancialPeriod:
     """Accounting period with soft and hard closing controls."""
+
     id: uuid.UUID
     business_id: uuid.UUID
     period_name: str

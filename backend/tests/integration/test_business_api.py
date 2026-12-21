@@ -5,8 +5,9 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Phase 2: Business Operations REST APIs and End-to-End Operational Lifecycle.
 """
 
-from datetime import date, timedelta
 import uuid
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -29,12 +30,14 @@ def auth_user():
     repo = PostgresUserRepository()
     email = f"ent_{uuid.uuid4().hex[:8]}@arthlens.org"
     password_hash = hash_password("ValidPassword2026!")
-    user_id = repo.save({
-        "email": email,
-        "password_hash": password_hash,
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = repo.save(
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(str(user_id), email, [Role.ENTREPRENEUR.value])
     return {
         "id": str(user_id),
@@ -50,12 +53,14 @@ def second_user():
     repo = PostgresUserRepository()
     email = f"manager_{uuid.uuid4().hex[:8]}@arthlens.org"
     password_hash = hash_password("ValidPassword2026!")
-    user_id = repo.save({
-        "email": email,
-        "password_hash": password_hash,
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_id = repo.save(
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(str(user_id), email, [Role.ENTREPRENEUR.value])
     return {
         "id": str(user_id),
@@ -182,7 +187,9 @@ class TestBusinessOperatingSystemAPI:
         assert cust["current_balance"] == 500.0
 
         # View ledger with opening balance
-        ledger_res = client.get(f"/businesses/{biz_id}/customers/{cust_id}/ledger", headers=auth_user["headers"])
+        ledger_res = client.get(
+            f"/businesses/{biz_id}/customers/{cust_id}/ledger", headers=auth_user["headers"]
+        )
         assert ledger_res.status_code == 200
         ledger = ledger_res.json()
         assert len(ledger["entries"]) == 1
@@ -218,7 +225,9 @@ class TestBusinessOperatingSystemAPI:
         prod_id = prod["id"]
 
         # Verify initial inventory balance
-        bal_res = client.get(f"/businesses/{biz_id}/inventory/balances", headers=auth_user["headers"])
+        bal_res = client.get(
+            f"/businesses/{biz_id}/inventory/balances", headers=auth_user["headers"]
+        )
         assert bal_res.status_code == 200
         bals = bal_res.json()
         assert len(bals) >= 1
@@ -245,7 +254,10 @@ class TestBusinessOperatingSystemAPI:
         assert adj_data["total_valuation"] == 29000.0
 
         # View audit movements
-        mov_res = client.get(f"/businesses/{biz_id}/inventory/movements?product_id={prod_id}", headers=auth_user["headers"])
+        mov_res = client.get(
+            f"/businesses/{biz_id}/inventory/movements?product_id={prod_id}",
+            headers=auth_user["headers"],
+        )
         assert mov_res.status_code == 200
         assert len(mov_res.json()) == 2  # Opening + Manual
 
@@ -315,12 +327,16 @@ class TestBusinessOperatingSystemAPI:
         assert inv["status"] == "ISSUED"
 
         # Verify stock was deducted: 20 - 3 = 17 remaining
-        bal_res = client.get(f"/businesses/{biz_id}/inventory/balances", headers=auth_user["headers"])
+        bal_res = client.get(
+            f"/businesses/{biz_id}/inventory/balances", headers=auth_user["headers"]
+        )
         target_bal = next(b for b in bal_res.json() if b["product_id"] == prod_id)
         assert target_bal["quantity_on_hand"] == 17.0
 
         # Verify customer balance increased by ₹14,000
-        cust_check = client.get(f"/businesses/{biz_id}/customers/{cust_id}", headers=auth_user["headers"]).json()
+        cust_check = client.get(
+            f"/businesses/{biz_id}/customers/{cust_id}", headers=auth_user["headers"]
+        ).json()
         assert cust_check["current_balance"] == 14000.0
 
         # Record partial payment of ₹8,000 via UPI
@@ -341,7 +357,9 @@ class TestBusinessOperatingSystemAPI:
         assert updated_inv["outstanding_balance"] == 6000.0
 
         # Customer balance should now be ₹6,000
-        cust_after = client.get(f"/businesses/{biz_id}/customers/{cust_id}", headers=auth_user["headers"]).json()
+        cust_after = client.get(
+            f"/businesses/{biz_id}/customers/{cust_id}", headers=auth_user["headers"]
+        ).json()
         assert cust_after["current_balance"] == 6000.0
 
     def test_credit_limit_violation_rejected(self, client, auth_user):
@@ -448,12 +466,16 @@ class TestBusinessOperatingSystemAPI:
         assert purch["status"] == "PENDING"
 
         # Verify stock was added: 100 kg on hand
-        bal_res = client.get(f"/businesses/{biz_id}/inventory/balances", headers=auth_user["headers"])
+        bal_res = client.get(
+            f"/businesses/{biz_id}/inventory/balances", headers=auth_user["headers"]
+        )
         target_bal = next(b for b in bal_res.json() if b["product_id"] == prod_id)
         assert target_bal["quantity_on_hand"] == 100.0
 
         # Verify supplier payables increased by ₹60,000
-        sup_ledger = client.get(f"/businesses/{biz_id}/suppliers/{sup_id}/ledger", headers=auth_user["headers"]).json()
+        sup_ledger = client.get(
+            f"/businesses/{biz_id}/suppliers/{sup_id}/ledger", headers=auth_user["headers"]
+        ).json()
         assert sup_ledger["current_balance"] == 60000.0
 
         # Record supplier payment of ₹30,000 via Bank Transfer
@@ -551,7 +573,9 @@ class TestBusinessOperatingSystemAPI:
         )
         assert progress_res.status_code == 200, f"{progress_res.status_code}: {progress_res.text}"
         assert progress_res.json()["actual_value"] == "25000.00"
-        refreshed_goal = client.get(f"/businesses/{biz_id}/goals/{goal['id']}", headers=auth_user["headers"])
+        refreshed_goal = client.get(
+            f"/businesses/{biz_id}/goals/{goal['id']}", headers=auth_user["headers"]
+        )
         assert refreshed_goal.status_code == 200
         assert refreshed_goal.json()["current_value"] == 25000.0
         assert refreshed_goal.json()["progress_percent"] == 25.0
@@ -575,7 +599,9 @@ class TestBusinessOperatingSystemAPI:
         biz_id = b_res.json()["id"]
 
         # 1. Trial balance
-        tb_res = client.get(f"/businesses/{biz_id}/ledger/trial-balance", headers=auth_user["headers"])
+        tb_res = client.get(
+            f"/businesses/{biz_id}/ledger/trial-balance", headers=auth_user["headers"]
+        )
         assert tb_res.status_code == 200
         tb = tb_res.json()
         assert "is_balanced" in tb
@@ -584,7 +610,9 @@ class TestBusinessOperatingSystemAPI:
         assert isinstance(tb["accounts"], list)
 
         # 2. Journal entries
-        je_res = client.get(f"/businesses/{biz_id}/ledger/journal-entries", headers=auth_user["headers"])
+        je_res = client.get(
+            f"/businesses/{biz_id}/ledger/journal-entries", headers=auth_user["headers"]
+        )
         assert je_res.status_code == 200
         assert isinstance(je_res.json(), list)
 

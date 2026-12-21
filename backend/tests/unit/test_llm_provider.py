@@ -1,6 +1,8 @@
 from unittest.mock import MagicMock
 
 import pytest
+from pydantic import BaseModel
+
 from backend.arthlens.llm.provider import (
     CredentialFirewall,
     DeterministicStructuredLLMClient,
@@ -8,7 +10,6 @@ from backend.arthlens.llm.provider import (
     OpenAILLMClient,
     get_llm_client,
 )
-from pydantic import BaseModel
 
 
 class GoalIntent(BaseModel):
@@ -131,9 +132,7 @@ def test_gemini_client_fails_closed_to_deterministic_on_error():
         "API key AIzaSyD1234567890abcdefghijklmnop is invalid or rate limited"
     )
 
-    client = GeminiLLMClient(
-        api_key="AIzaSyD1234567890abcdefghijklmnop", client=mock_genai_client
-    )
+    client = GeminiLLMClient(api_key="AIzaSyD1234567890abcdefghijklmnop", client=mock_genai_client)
 
     # With invalid caller facts in prompt, deterministic fallback fails closed (raises ValueError, never fabricates)
     with pytest.raises(ValueError, match="Prompt is missing OBJECTIVE_JSON"):

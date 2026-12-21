@@ -13,13 +13,22 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column("users", sa.Column("email_verified", sa.Boolean(), nullable=False, server_default=sa.false()))
+    op.add_column(
+        "users",
+        sa.Column("email_verified", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
     # Existing accounts predate OTP and remain usable; all newly registered accounts
     # must complete the verification challenge before they receive a session.
     op.execute("UPDATE users SET email_verified = TRUE")
     op.add_column("users", sa.Column("google_sub", sa.String(length=255), nullable=True))
-    op.add_column("users", sa.Column("auth_provider", sa.String(length=32), nullable=False, server_default="local"))
-    op.add_column("users", sa.Column("two_factor_enabled", sa.Boolean(), nullable=False, server_default=sa.true()))
+    op.add_column(
+        "users",
+        sa.Column("auth_provider", sa.String(length=32), nullable=False, server_default="local"),
+    )
+    op.add_column(
+        "users",
+        sa.Column("two_factor_enabled", sa.Boolean(), nullable=False, server_default=sa.true()),
+    )
     op.create_index("ix_users_google_sub", "users", ["google_sub"], unique=True)
 
     op.create_table(
@@ -33,9 +42,15 @@ def upgrade() -> None:
         sa.Column("max_attempts", sa.Integer(), nullable=False, server_default="5"),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("consumed_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.CheckConstraint("purpose IN ('REGISTER_VERIFY','LOGIN_2FA')", name="check_auth_otp_purpose"),
-        sa.CheckConstraint("attempts >= 0 AND max_attempts BETWEEN 1 AND 10", name="check_auth_otp_attempts"),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.CheckConstraint(
+            "purpose IN ('REGISTER_VERIFY','LOGIN_2FA')", name="check_auth_otp_purpose"
+        ),
+        sa.CheckConstraint(
+            "attempts >= 0 AND max_attempts BETWEEN 1 AND 10", name="check_auth_otp_attempts"
+        ),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )

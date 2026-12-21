@@ -14,13 +14,17 @@ def test_decision_brief_rejects_evaluation_from_another_workspace():
     evaluation_id = uuid.uuid4()
     generator = BusinessReportGenerator.__new__(BusinessReportGenerator)
     generator.service = SimpleNamespace(
-        business_repo=SimpleNamespace(get_by_id=lambda business_id: SimpleNamespace(name="Workspace")),
+        business_repo=SimpleNamespace(
+            get_by_id=lambda business_id: SimpleNamespace(name="Workspace")
+        ),
     )
     generator.decision = SimpleNamespace(
-        decision_repo=SimpleNamespace(get_by_id=lambda _evaluation_id: SimpleNamespace(
-            id=evaluation_id,
-            business_id=other_business_id,
-        )),
+        decision_repo=SimpleNamespace(
+            get_by_id=lambda _evaluation_id: SimpleNamespace(
+                id=evaluation_id,
+                business_id=other_business_id,
+            )
+        ),
     )
 
     with pytest.raises(ValueError, match="not found"):
@@ -30,37 +34,64 @@ def test_decision_brief_rejects_evaluation_from_another_workspace():
 def test_decision_brief_pdf_omits_raw_machine_urns():
     import io
     from datetime import datetime, timezone
+
     from pypdf import PdfReader
+
     from backend.arthlens.domain.business import DecisionOutcome
 
     biz_id = uuid.uuid4()
     eval_id = uuid.uuid4()
     generator = BusinessReportGenerator.__new__(BusinessReportGenerator)
     generator.service = SimpleNamespace(
-        business_repo=SimpleNamespace(get_by_id=lambda _: SimpleNamespace(name="Zenith Enterprise")),
+        business_repo=SimpleNamespace(
+            get_by_id=lambda _: SimpleNamespace(name="Zenith Enterprise")
+        ),
     )
     generator.decision = SimpleNamespace(
-        decision_repo=SimpleNamespace(get_by_id=lambda _: SimpleNamespace(
-            id=eval_id,
-            business_id=biz_id,
-            model_id="BULK_PURCHASE_DISCOUNT",
-            model_version="1.0.0",
-            objective="Evaluate bulk tier discount",
-            created_at=datetime.now(timezone.utc),
-            outcome=DecisionOutcome.FEASIBLE,
-            explanation="Volume discount improves unit margin.",
-            evidence_items=[
-                {"source_type": "USER_ASSUMPTION", "record_id": f"{biz_id}:decision-input:regular_unit_price"},
-                {"source_type": "LEDGER_ACTUAL", "record_id": f"{biz_id}:decision-input:current_cash_liquidity"},
-            ],
-            inputs_snapshot={"input_provenance": {"regular_unit_price": "USER_ASSUMPTION", "current_cash": "LEDGER_ACTUAL"}},
-            calculations_performed={"net_savings": 5000.0},
-            constraints_evaluated=[{"label": "Min Margin", "passed": True, "comparison": ">=", "threshold_value": 20, "actual_value": 25}],
-            alternatives_evaluated=[],
-        )),
+        decision_repo=SimpleNamespace(
+            get_by_id=lambda _: SimpleNamespace(
+                id=eval_id,
+                business_id=biz_id,
+                model_id="BULK_PURCHASE_DISCOUNT",
+                model_version="1.0.0",
+                objective="Evaluate bulk tier discount",
+                created_at=datetime.now(timezone.utc),
+                outcome=DecisionOutcome.FEASIBLE,
+                explanation="Volume discount improves unit margin.",
+                evidence_items=[
+                    {
+                        "source_type": "USER_ASSUMPTION",
+                        "record_id": f"{biz_id}:decision-input:regular_unit_price",
+                    },
+                    {
+                        "source_type": "LEDGER_ACTUAL",
+                        "record_id": f"{biz_id}:decision-input:current_cash_liquidity",
+                    },
+                ],
+                inputs_snapshot={
+                    "input_provenance": {
+                        "regular_unit_price": "USER_ASSUMPTION",
+                        "current_cash": "LEDGER_ACTUAL",
+                    }
+                },
+                calculations_performed={"net_savings": 5000.0},
+                constraints_evaluated=[
+                    {
+                        "label": "Min Margin",
+                        "passed": True,
+                        "comparison": ">=",
+                        "threshold_value": 20,
+                        "actual_value": 25,
+                    }
+                ],
+                alternatives_evaluated=[],
+            )
+        ),
     )
 
-    pdf_bytes = generator.generate_decision_brief_pdf(biz_id, eval_id, actor_name="executive@enterprise.org")
+    pdf_bytes = generator.generate_decision_brief_pdf(
+        biz_id, eval_id, actor_name="executive@enterprise.org"
+    )
     reader = PdfReader(io.BytesIO(pdf_bytes))
     extracted = "\n".join(p.extract_text() for p in reader.pages)
 
@@ -74,13 +105,19 @@ def test_dossier_pdf_omits_raw_record_ids():
     import io
     from datetime import date
     from decimal import Decimal
+
     from pypdf import PdfReader
+
     from backend.arthlens.domain.business import Money
 
     biz_id = uuid.uuid4()
     generator = BusinessReportGenerator.__new__(BusinessReportGenerator)
     generator.service = SimpleNamespace(
-        business_repo=SimpleNamespace(get_by_id=lambda _: SimpleNamespace(name="Zenith Enterprise", industry="Solar", currency="INR")),
+        business_repo=SimpleNamespace(
+            get_by_id=lambda _: SimpleNamespace(
+                name="Zenith Enterprise", industry="Solar", currency="INR"
+            )
+        ),
         goal_repo=SimpleNamespace(list_by_business=lambda _: []),
     )
     generator.finance = SimpleNamespace(
@@ -97,7 +134,14 @@ def test_dossier_pdf_omits_raw_record_ids():
             unreconciled_inventory_movement_count=0,
             conflicting_inventory_movement_count=0,
             inventory_cost_completeness_percent=100.0,
-            provenance={"source_table_counts": {"journal_entries": 10, "income_records": 5, "expense_records": 2}, "source_record_ids": {"sales_invoice_ids": [str(uuid.uuid4())]}},
+            provenance={
+                "source_table_counts": {
+                    "journal_entries": 10,
+                    "income_records": 5,
+                    "expense_records": 2,
+                },
+                "source_record_ids": {"sales_invoice_ids": [str(uuid.uuid4())]},
+            },
         ),
         calculate_working_capital=lambda b, d: SimpleNamespace(
             total_current_assets=Money(Decimal("150000.00"), "INR"),

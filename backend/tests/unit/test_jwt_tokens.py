@@ -14,18 +14,19 @@ Verifies:
 """
 
 from datetime import datetime, timedelta, timezone
+
 import pytest
 
+from backend.arthlens.security.revocation import (
+    InMemoryTokenRevocationStore,
+    set_token_revocation_store,
+)
 from backend.arthlens.security.tokens import (
     TokenExpiredError,
     TokenInvalidError,
     TokenRevokedError,
     create_access_token,
     decode_access_token,
-)
-from backend.arthlens.security.revocation import (
-    InMemoryTokenRevocationStore,
-    set_token_revocation_store,
 )
 
 
@@ -102,7 +103,9 @@ class TestJWTTokens:
             "exp": datetime.now(timezone.utc) + timedelta(minutes=15),
             "iat": datetime.now(timezone.utc),
         }
-        rogue_token = jwt.encode(payload, "completely_different_secret_key_32bytes!!", algorithm="HS256")
+        rogue_token = jwt.encode(
+            payload, "completely_different_secret_key_32bytes!!", algorithm="HS256"
+        )
 
         with pytest.raises(TokenInvalidError):
             decode_access_token(rogue_token)
@@ -110,6 +113,7 @@ class TestJWTTokens:
     def test_token_missing_required_claims_is_rejected(self):
         """Tokens missing sub, roles, or jti raise TokenInvalidError."""
         import jwt
+
         from backend.arthlens.infra.config import get_jwt_secret_key
 
         secret = get_jwt_secret_key()
@@ -139,7 +143,9 @@ class TestJWTTokens:
         assert claims["jti"] == jti
 
         # Revoke the token
-        revocation_store.revoke(jti=jti, expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc))
+        revocation_store.revoke(
+            jti=jti, expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc)
+        )
 
         # After revocation: raises TokenRevokedError
         with pytest.raises(TokenRevokedError, match="Token has been revoked"):

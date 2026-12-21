@@ -13,6 +13,7 @@ class Role(str, Enum):
     Authoritative MVP roles specified in Handbook Part 10.1.
     Future roles (INVESTOR, SUPPLIER, PROGRAMME_OFFICER) must not be prematurely added.
     """
+
     ENTREPRENEUR = "ENTREPRENEUR"
     STEWARD = "STEWARD"
     ADMIN = "ADMIN"

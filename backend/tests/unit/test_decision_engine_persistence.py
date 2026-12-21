@@ -1,6 +1,6 @@
+import uuid
 from decimal import Decimal
 from types import SimpleNamespace
-import uuid
 
 from backend.arthlens.decision.engine import DecisionIntelligenceEngine
 from backend.arthlens.domain.business import DecisionEvaluation, Money
@@ -32,8 +32,12 @@ def test_decision_evaluation_persists_graph_evidence_and_immutable_version_metad
         business_id,
         "NEW_PRODUCT_ADDITION",
         {
-            "product_name": "Test product", "selling_price": "100.00", "variable_cost": "40.00",
-            "expected_monthly_volume": "200", "setup_cost": "500", "cannibalization_rate": "0",
+            "product_name": "Test product",
+            "selling_price": "100.00",
+            "variable_cost": "40.00",
+            "expected_monthly_volume": "200",
+            "setup_cost": "500",
+            "cannibalization_rate": "0",
             "input_provenance": {"product_name": "USER_ASSUMPTION"},
         },
         save_evaluation=True,
@@ -42,17 +46,25 @@ def test_decision_evaluation_persists_graph_evidence_and_immutable_version_metad
     assert result.evaluation_id == str(repository.saved.id)
     assert result.version_number == 1
     assert repository.saved.causal_graph["nodes"]
-    assert {item["source_type"] for item in repository.saved.evidence_items} >= {"USER_ASSUMPTION", "LEDGER_ACTUAL"}
+    assert {item["source_type"] for item in repository.saved.evidence_items} >= {
+        "USER_ASSUMPTION",
+        "LEDGER_ACTUAL",
+    }
     assert all("input_provenance" not in item["label"] for item in repository.saved.evidence_items)
 
 
 def test_nested_location_parameters_get_path_level_user_provenance():
-    engine = DecisionIntelligenceEngine(decision_repo=DecisionRepositoryStub(), finance_engine=FinanceStub())
+    engine = DecisionIntelligenceEngine(
+        decision_repo=DecisionRepositoryStub(), finance_engine=FinanceStub()
+    )
 
-    enriched = engine._enrich_financial_inputs(uuid.uuid4(), {
-        "candidates": [{"location_name": "Site A", "monthly_rent": "4500.00"}],
-        "input_provenance": {"candidates": "USER_ASSUMPTION"},
-    })
+    enriched = engine._enrich_financial_inputs(
+        uuid.uuid4(),
+        {
+            "candidates": [{"location_name": "Site A", "monthly_rent": "4500.00"}],
+            "input_provenance": {"candidates": "USER_ASSUMPTION"},
+        },
+    )
 
     assert enriched["input_provenance"]["candidates[0].location_name"] == "USER_ASSUMPTION"
     assert enriched["input_provenance"]["candidates[0].monthly_rent"] == "USER_ASSUMPTION"

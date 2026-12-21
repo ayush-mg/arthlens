@@ -8,40 +8,40 @@ Phase 2: Business Operations REST APIs (Workspaces, Khata, Invoicing, Purchases,
 from __future__ import annotations
 
 import csv
-from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from typing import Annotated, Any, Dict, List, Literal, Optional
-import uuid
 import io
+import uuid
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from backend.arthlens.agent.business_agent import AgentExecutionContext, BusinessAgent
+from backend.arthlens.decision.engine import (
+    DecisionInputValidationError,
+    DecisionIntelligenceEngine,
+)
+from backend.arthlens.domain.business import (
+    BusinessRole,
+    ExpenseCategory,
+    FinancialPeriodStatus,
+    GoalType,
+    Money,
+    MovementType,
+    PaymentMethod,
+    StandardAccount,
+)
+from backend.arthlens.finance.intelligence import FinancialIntelligenceEngine
+from backend.arthlens.reporting.business_reports import BusinessReportGenerator
+from backend.arthlens.security.audit import get_audit_service
+from backend.arthlens.security.rbac import AuthenticatedUser, get_current_user
 from backend.arthlens.services.agent_action_service import (
     AgentActionNotFoundError,
     AgentActionService,
     AgentActionStateError,
     get_agent_action_service,
 )
-from backend.arthlens.domain.business import (
-    BusinessRole,
-    ExpenseCategory,
-    GoalStatus,
-    GoalType,
-    InvoiceStatus,
-    Money,
-    MovementType,
-    PaymentMethod,
-    PurchaseStatus,
-    StandardAccount,
-)
-from backend.arthlens.decision.engine import DecisionInputValidationError, DecisionIntelligenceEngine
-from backend.arthlens.finance.intelligence import FinancialIntelligenceEngine
-from backend.arthlens.reporting.business_reports import BusinessReportGenerator
-from backend.arthlens.security.audit import get_audit_service
-from backend.arthlens.security.rbac import AuthenticatedUser, get_current_user
-from backend.arthlens.domain.business import FinancialPeriodStatus
 from backend.arthlens.services.business_service import (
     BusinessNotFoundError,
     BusinessService,
@@ -52,17 +52,17 @@ from backend.arthlens.services.business_service import (
     InvalidOperationError,
     UnauthorizedBusinessAccessError,
 )
+from backend.arthlens.services.goal_planning_service import (
+    GoalPlanningNotFoundError,
+    GoalPlanningService,
+    get_goal_planning_service,
+)
 from backend.arthlens.services.inventory_cost_service import InventoryCostReconciliationError
 from backend.arthlens.services.scenario_service import (
     ScenarioNotFoundError,
     ScenarioReplayMismatchError,
     ScenarioService,
     get_scenario_service,
-)
-from backend.arthlens.services.goal_planning_service import (
-    GoalPlanningNotFoundError,
-    GoalPlanningService,
-    get_goal_planning_service,
 )
 
 router = APIRouter(prefix="/businesses", tags=["Business Operating System"])
@@ -91,8 +91,10 @@ def enforce_archived_workspace_read_only(
         return
     raw_business_id = request.path_params.get("business_id")
     request_path = request.url.path.rstrip("/")
-    if not raw_business_id or request_path.endswith(("/archive", "/khata/reconcile")) or (
-        request.method == "DELETE" and request_path.endswith(f"/{raw_business_id}")
+    if (
+        not raw_business_id
+        or request_path.endswith(("/archive", "/khata/reconcile"))
+        or (request.method == "DELETE" and request_path.endswith(f"/{raw_business_id}"))
     ):
         return
     try:
@@ -102,7 +104,9 @@ def enforce_archived_workspace_read_only(
     except BusinessNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     if business.is_archived:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Archived workspaces are read-only.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Archived workspaces are read-only."
+        )
 
 
 router.dependencies.append(Depends(enforce_archived_workspace_read_only))
@@ -141,6 +145,7 @@ def get_report_generator() -> BusinessReportGenerator:
 # Pydantic Request / Response Schemas
 # ==============================================================================
 
+
 def _quantize_money_input(value: Any) -> Decimal:
     if isinstance(value, bool):
         raise ValueError("Money must be supplied as a decimal amount")
@@ -158,6 +163,7 @@ ExactMoney = Annotated[Decimal, BeforeValidator(_quantize_money_input)]
 
 def _money_exact(value: Money) -> str:
     return f"{value.amount:.2f}"
+
 
 class CreateBusinessRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=150)
@@ -441,6 +447,7 @@ class AgentProposedActionRequest(BaseModel):
 # Helper / Serialization
 # ==============================================================================
 
+
 def serialize_business(b) -> Dict[str, Any]:
     return {
         "id": str(b.id),
@@ -602,7 +609,9 @@ def serialize_purchase(p) -> Dict[str, Any]:
                 "total_amount": it.total_price.to_float(),
                 "total_price_exact": _money_exact(it.total_price),
                 "returned_quantity": str(it.returned_quantity),
-                "remaining_returnable_quantity": str(max(Decimal("0"), it.quantity - it.returned_quantity)),
+                "remaining_returnable_quantity": str(
+                    max(Decimal("0"), it.quantity - it.returned_quantity)
+                ),
             }
             for it in p.items
         ],
@@ -637,6 +646,7 @@ def serialize_goal(g) -> Dict[str, Any]:
 # ==============================================================================
 # 1. Workspaces Endpoints
 # ==============================================================================
+
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_business(
@@ -692,23 +702,30 @@ def get_business_portfolio(
         profit_total += pnl.net_profit.amount
         cash_total += working_capital.cash_and_bank.amount
         alert_total += alerts
-        portfolio_rows.append({
-            "id": str(business.id), "name": business.name, "industry": business.industry,
-            "role": membership.role.value, "is_archived": business.is_archived,
-            "revenue_30d_exact": f"{pnl.total_revenue.amount:.2f}",
-            "net_profit_30d_exact": f"{pnl.net_profit.amount:.2f}",
-            "cash_position_exact": f"{working_capital.cash_and_bank.amount:.2f}",
-            "health_score": health.overall_score,
-            "active_alerts": alerts,
-            "data_quality_warnings": pnl.data_quality_warnings,
-        })
+        portfolio_rows.append(
+            {
+                "id": str(business.id),
+                "name": business.name,
+                "industry": business.industry,
+                "role": membership.role.value,
+                "is_archived": business.is_archived,
+                "revenue_30d_exact": f"{pnl.total_revenue.amount:.2f}",
+                "net_profit_30d_exact": f"{pnl.net_profit.amount:.2f}",
+                "cash_position_exact": f"{working_capital.cash_and_bank.amount:.2f}",
+                "health_score": health.overall_score,
+                "active_alerts": alerts,
+                "data_quality_warnings": pnl.data_quality_warnings,
+            }
+        )
     return {
-        "as_of_date": today.isoformat(), "period_start": period_start.isoformat(),
+        "as_of_date": today.isoformat(),
+        "period_start": period_start.isoformat(),
         "business_count": len(portfolio_rows),
         "revenue_30d_exact": f"{revenue_total:.2f}",
         "net_profit_30d_exact": f"{profit_total:.2f}",
         "cash_position_exact": f"{cash_total:.2f}",
-        "active_alerts": alert_total, "workspaces": portfolio_rows,
+        "active_alerts": alert_total,
+        "workspaces": portfolio_rows,
     }
 
 
@@ -892,6 +909,7 @@ def list_business_activity(
 # 2. Customers & Suppliers (Khata)
 # ==============================================================================
 
+
 @router.post("/{business_id}/customers", status_code=status.HTTP_201_CREATED)
 def create_customer(
     business_id: uuid.UUID,
@@ -923,7 +941,9 @@ def list_customers(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        customers = service.list_customers(business_id, uuid.UUID(current_user.id), include_archived=include_archived)
+        customers = service.list_customers(
+            business_id, uuid.UUID(current_user.id), include_archived=include_archived
+        )
         return [serialize_customer(c) for c in customers]
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -1011,7 +1031,9 @@ def list_suppliers(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        suppliers = service.list_suppliers(business_id, uuid.UUID(current_user.id), include_archived=include_archived)
+        suppliers = service.list_suppliers(
+            business_id, uuid.UUID(current_user.id), include_archived=include_archived
+        )
         return [serialize_supplier(s) for s in suppliers]
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -1089,8 +1111,12 @@ def reconcile_party_ledgers(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     account_rows = {row["account_code"]: row for row in trial_balance.get("accounts", [])}
-    receivables_subledger = sum((customer.current_balance.amount for customer in customers), Decimal("0.00"))
-    payables_subledger = sum((supplier.current_balance.amount for supplier in suppliers), Decimal("0.00"))
+    receivables_subledger = sum(
+        (customer.current_balance.amount for customer in customers), Decimal("0.00")
+    )
+    payables_subledger = sum(
+        (supplier.current_balance.amount for supplier in suppliers), Decimal("0.00")
+    )
     ar_row = account_rows.get(StandardAccount.ACCOUNTS_RECEIVABLE.value, {})
     ap_row = account_rows.get(StandardAccount.ACCOUNTS_PAYABLE.value, {})
     receivables_gl = Decimal(str(ar_row.get("net_balance_exact", "0.00")))
@@ -1125,6 +1151,7 @@ def reconcile_party_ledgers(
 # 3. Product Catalog & Inventory
 # ==============================================================================
 
+
 @router.post("/{business_id}/products", status_code=status.HTTP_201_CREATED)
 def create_product(
     business_id: uuid.UUID,
@@ -1158,7 +1185,9 @@ def list_products(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        prods = service.list_products(business_id, uuid.UUID(current_user.id), active_only=active_only)
+        prods = service.list_products(
+            business_id, uuid.UUID(current_user.id), active_only=active_only
+        )
         return [serialize_product(p) for p in prods]
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -1247,7 +1276,9 @@ def list_inventory_balances(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        return service.list_inventory_balances(business_id, uuid.UUID(current_user.id), low_stock_only=low_stock_only)
+        return service.list_inventory_balances(
+            business_id, uuid.UUID(current_user.id), low_stock_only=low_stock_only
+        )
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
 
@@ -1260,7 +1291,9 @@ def list_inventory_movements(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        movs = service.list_inventory_movements(business_id, uuid.UUID(current_user.id), product_id=product_id)
+        movs = service.list_inventory_movements(
+            business_id, uuid.UUID(current_user.id), product_id=product_id
+        )
         return [
             {
                 "id": str(m.id),
@@ -1270,13 +1303,19 @@ def list_inventory_movements(
                 "unit_price": m.unit_price.to_float(),
                 "unit_price_exact": _money_exact(m.unit_price),
                 "cost_basis": m.cost_basis.to_float() if m.cost_basis else None,
-                "cost_basis_exact": _money_exact(m.cost_basis) if m.cost_basis is not None else None,
+                "cost_basis_exact": _money_exact(m.cost_basis)
+                if m.cost_basis is not None
+                else None,
                 "cost_reconciliation_status": m.cost_reconciliation_status,
                 "reconciled_at": m.reconciled_at.isoformat() if m.reconciled_at else None,
-                "reconciled_by_user_id": str(m.reconciled_by_user_id) if m.reconciled_by_user_id else None,
+                "reconciled_by_user_id": str(m.reconciled_by_user_id)
+                if m.reconciled_by_user_id
+                else None,
                 "reconciliation_note": m.reconciliation_note,
                 "reference_id": m.reference_id,
-                "source_purchase_item_id": str(m.source_purchase_item_id) if m.source_purchase_item_id else None,
+                "source_purchase_item_id": str(m.source_purchase_item_id)
+                if m.source_purchase_item_id
+                else None,
                 "reason": m.reason,
                 "balance_after": float(m.balance_after),
                 "currency": m.unit_price.currency,
@@ -1295,7 +1334,9 @@ def list_unreconciled_inventory_costs(
     service: BusinessService = Depends(get_business_service),
 ) -> Dict[str, Any]:
     try:
-        return service.list_unreconciled_inventory_movements(business_id, uuid.UUID(current_user.id))
+        return service.list_unreconciled_inventory_movements(
+            business_id, uuid.UUID(current_user.id)
+        )
     except UnauthorizedBusinessAccessError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
@@ -1317,7 +1358,9 @@ def reconcile_inventory_costs(
     except UnauthorizedBusinessAccessError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except InventoryCostReconciliationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
 
 
 @router.get("/{business_id}/inventory/cost-reconciliation-history")
@@ -1327,7 +1370,9 @@ def list_inventory_cost_reconciliation_history(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        return service.list_inventory_cost_reconciliation_history(business_id, uuid.UUID(current_user.id))
+        return service.list_inventory_cost_reconciliation_history(
+            business_id, uuid.UUID(current_user.id)
+        )
     except UnauthorizedBusinessAccessError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
@@ -1335,6 +1380,7 @@ def list_inventory_cost_reconciliation_history(
 # ==============================================================================
 # 4. Sales & Invoicing
 # ==============================================================================
+
 
 @router.post("/{business_id}/invoices", status_code=status.HTTP_201_CREATED)
 def create_sales_invoice(
@@ -1375,7 +1421,9 @@ def list_sales_invoices(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        invoices = service.list_sales_invoices(business_id, uuid.UUID(current_user.id), customer_id=customer_id)
+        invoices = service.list_sales_invoices(
+            business_id, uuid.UUID(current_user.id), customer_id=customer_id
+        )
         return [serialize_invoice(i) for i in invoices]
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -1496,6 +1544,7 @@ def delete_sales_invoice(
 # 5. Purchases & Payables
 # ==============================================================================
 
+
 @router.post("/{business_id}/purchases", status_code=status.HTTP_201_CREATED)
 def create_purchase(
     business_id: uuid.UUID,
@@ -1529,7 +1578,9 @@ def list_purchases(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        purchases = service.list_purchases(business_id, uuid.UUID(current_user.id), supplier_id=supplier_id)
+        purchases = service.list_purchases(
+            business_id, uuid.UUID(current_user.id), supplier_id=supplier_id
+        )
         return [serialize_purchase(p) for p in purchases]
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -1634,7 +1685,9 @@ def get_purchase_pdf(
 ) -> Response:
     try:
         service.verify_access(business_id, uuid.UUID(current_user.id))
-        pdf_bytes = reporter.generate_purchase_pdf(business_id, purchase_id, actor_name=current_user.email)
+        pdf_bytes = reporter.generate_purchase_pdf(
+            business_id, purchase_id, actor_name=current_user.email
+        )
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
@@ -1649,6 +1702,7 @@ def get_purchase_pdf(
 # ==============================================================================
 # 6. Income, Expenses & Cash Tracking
 # ==============================================================================
+
 
 @router.post("/{business_id}/income", status_code=status.HTTP_201_CREATED)
 def create_income(
@@ -1692,7 +1746,9 @@ def list_income(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        incomes = service.list_income(business_id, uuid.UUID(current_user.id), start_date=start_date, end_date=end_date)
+        incomes = service.list_income(
+            business_id, uuid.UUID(current_user.id), start_date=start_date, end_date=end_date
+        )
         return [
             {
                 "id": str(i.id),
@@ -1756,7 +1812,9 @@ def list_expenses(
     service: BusinessService = Depends(get_business_service),
 ) -> List[Dict[str, Any]]:
     try:
-        expenses = service.list_expenses(business_id, uuid.UUID(current_user.id), start_date=start_date, end_date=end_date)
+        expenses = service.list_expenses(
+            business_id, uuid.UUID(current_user.id), start_date=start_date, end_date=end_date
+        )
         return [
             {
                 "id": str(e.id),
@@ -1792,6 +1850,7 @@ def get_cash_position(
 # ==============================================================================
 # 7. Goals & Planning
 # ==============================================================================
+
 
 @router.post("/{business_id}/goals", status_code=status.HTTP_201_CREATED)
 def create_goal(
@@ -1855,10 +1914,14 @@ def update_goal(
     service: BusinessService = Depends(get_business_service),
 ) -> Dict[str, Any]:
     try:
-        return serialize_goal(service.update_goal(
-            business_id, goal_id, uuid.UUID(current_user.id),
-            **body.model_dump(exclude_unset=True),
-        ))
+        return serialize_goal(
+            service.update_goal(
+                business_id,
+                goal_id,
+                uuid.UUID(current_user.id),
+                **body.model_dump(exclude_unset=True),
+            )
+        )
     except BusinessNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except InvalidOperationError as exc:
@@ -1909,7 +1972,9 @@ def evaluate_goal_progress(
 ) -> Dict[str, Any]:
     try:
         business_service.verify_access(business_id, uuid.UUID(current_user.id))
-        return planning.evaluate_goal_progress(business_id, goal_id, uuid.UUID(current_user.id), as_of_date)
+        return planning.evaluate_goal_progress(
+            business_id, goal_id, uuid.UUID(current_user.id), as_of_date
+        )
     except GoalPlanningNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ValueError as exc:
@@ -1928,8 +1993,19 @@ def create_goal_milestone(
     planning: GoalPlanningService = Depends(get_goal_planning_service),
 ) -> Dict[str, Any]:
     try:
-        business_service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
-        return planning.create_milestone(business_id, goal_id, uuid.UUID(current_user.id), body.title, body.target_date, body.target_value)
+        business_service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
+        return planning.create_milestone(
+            business_id,
+            goal_id,
+            uuid.UUID(current_user.id),
+            body.title,
+            body.target_date,
+            body.target_value,
+        )
     except GoalPlanningNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ValueError as exc:
@@ -1955,7 +2031,10 @@ def list_goal_milestones(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
 
-@router.delete("/{business_id}/goals/{goal_id}/milestones/{milestone_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{business_id}/goals/{goal_id}/milestones/{milestone_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
 def delete_goal_milestone(
     business_id: uuid.UUID,
     goal_id: uuid.UUID,
@@ -1965,7 +2044,11 @@ def delete_goal_milestone(
     planning: GoalPlanningService = Depends(get_goal_planning_service),
 ) -> Response:
     try:
-        business_service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
+        business_service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
         planning.delete_milestone(business_id, goal_id, milestone_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except GoalPlanningNotFoundError as exc:
@@ -1984,8 +2067,14 @@ def create_goal_action_plan(
     planning: GoalPlanningService = Depends(get_goal_planning_service),
 ) -> Dict[str, Any]:
     try:
-        business_service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
-        return planning.create_plan(business_id, goal_id, uuid.UUID(current_user.id), body.title, body.description)
+        business_service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
+        return planning.create_plan(
+            business_id, goal_id, uuid.UUID(current_user.id), body.title, body.description
+        )
     except GoalPlanningNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except UnauthorizedBusinessAccessError as exc:
@@ -2019,11 +2108,22 @@ def create_goal_action_task(
     planning: GoalPlanningService = Depends(get_goal_planning_service),
 ) -> Dict[str, Any]:
     try:
-        business_service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
+        business_service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
         return planning.create_task(
-            business_id, goal_id, body.plan_id, uuid.UUID(current_user.id), title=body.title,
-            description=body.description, assigned_member_id=body.assigned_member_id,
-            priority=body.priority, status=body.status, due_date=body.due_date,
+            business_id,
+            goal_id,
+            body.plan_id,
+            uuid.UUID(current_user.id),
+            title=body.title,
+            description=body.description,
+            assigned_member_id=body.assigned_member_id,
+            priority=body.priority,
+            status=body.status,
+            due_date=body.due_date,
             expected_financial_impact=body.expected_financial_impact,
         )
     except GoalPlanningNotFoundError as exc:
@@ -2062,9 +2162,16 @@ def update_goal_action_task(
     planning: GoalPlanningService = Depends(get_goal_planning_service),
 ) -> Dict[str, Any]:
     try:
-        business_service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
+        business_service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
         updates = body.model_dump(exclude_unset=True)
-        if "expected_financial_impact" in updates and updates["expected_financial_impact"] is not None:
+        if (
+            "expected_financial_impact" in updates
+            and updates["expected_financial_impact"] is not None
+        ):
             updates["expected_financial_impact"] = body.expected_financial_impact
         return planning.update_task(business_id, goal_id, task_id, updates)
     except GoalPlanningNotFoundError as exc:
@@ -2075,7 +2182,9 @@ def update_goal_action_task(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
 
-@router.delete("/{business_id}/goals/{goal_id}/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{business_id}/goals/{goal_id}/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT
+)
 def delete_goal_action_task(
     business_id: uuid.UUID,
     goal_id: uuid.UUID,
@@ -2085,7 +2194,11 @@ def delete_goal_action_task(
     planning: GoalPlanningService = Depends(get_goal_planning_service),
 ) -> Response:
     try:
-        business_service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
+        business_service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
         planning.delete_task(business_id, goal_id, task_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     except GoalPlanningNotFoundError as exc:
@@ -2097,6 +2210,7 @@ def delete_goal_action_task(
 # ==============================================================================
 # 8. Financial Intelligence & Analytics (Module 7)
 # ==============================================================================
+
 
 @router.get("/{business_id}/analytics/pnl")
 def get_pnl(
@@ -2208,6 +2322,7 @@ def get_health_score(
 # 9. Decision Intelligence & Simulation Engine (Modules 8 & 9)
 # ==============================================================================
 
+
 @router.post("/{business_id}/decisions/evaluate")
 def evaluate_decision(
     business_id: uuid.UUID,
@@ -2309,7 +2424,10 @@ def list_decision_versions(
         service.verify_access(business_id, uuid.UUID(current_user.id))
         versions = engine.list_versions(business_id, decision_id)
         if not versions:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Decision was not found in this workspace.")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Decision was not found in this workspace.",
+            )
         return versions
     except UnauthorizedBusinessAccessError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
@@ -2318,6 +2436,7 @@ def list_decision_versions(
 # =====================================================================
 # 10. Persisted scenario laboratory and reproducible simulations
 # =====================================================================
+
 
 @router.post("/{business_id}/scenarios")
 def create_business_scenario(
@@ -2328,8 +2447,14 @@ def create_business_scenario(
     scenarios: ScenarioService = Depends(get_scenario_service),
 ) -> Dict[str, Any]:
     try:
-        service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
-        return scenarios.create(business_id, uuid.UUID(current_user.id), body.name, body.description, body.assumptions)
+        service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
+        return scenarios.create(
+            business_id, uuid.UUID(current_user.id), body.name, body.description, body.assumptions
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     except UnauthorizedBusinessAccessError as exc:
@@ -2359,7 +2484,9 @@ def delete_business_scenario(
     scenarios: ScenarioService = Depends(get_scenario_service),
 ) -> Dict[str, Any]:
     try:
-        service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER])
+        service.verify_access(
+            business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER]
+        )
         return scenarios.delete(business_id, scenario_id)
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -2396,8 +2523,14 @@ def create_business_scenario_version(
     scenarios: ScenarioService = Depends(get_scenario_service),
 ) -> Dict[str, Any]:
     try:
-        service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
-        return scenarios.create_version(business_id, scenario_id, uuid.UUID(current_user.id), body.assumptions)
+        service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
+        return scenarios.create_version(
+            business_id, scenario_id, uuid.UUID(current_user.id), body.assumptions
+        )
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ValueError as exc:
@@ -2433,8 +2566,19 @@ def run_business_scenario(
     scenarios: ScenarioService = Depends(get_scenario_service),
 ) -> Dict[str, Any]:
     try:
-        service.verify_access(business_id, uuid.UUID(current_user.id), [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT])
-        return scenarios.run_monte_carlo(business_id, scenario_id, uuid.UUID(current_user.id), body.iterations, body.random_seed, body.distributions)
+        service.verify_access(
+            business_id,
+            uuid.UUID(current_user.id),
+            [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
+        )
+        return scenarios.run_monte_carlo(
+            business_id,
+            scenario_id,
+            uuid.UUID(current_user.id),
+            body.iterations,
+            body.random_seed,
+            body.distributions,
+        )
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ValueError as exc:
@@ -2475,7 +2619,10 @@ def replay_business_scenario_run(
         if result.get("scenario_id") == str(scenario_id):
             return result
         # The run is private to the requested workspace, and its scenario link must match the route.
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Simulation run was not found in this scenario.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Simulation run was not found in this scenario.",
+        )
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ScenarioReplayMismatchError as exc:
@@ -2487,6 +2634,7 @@ def replay_business_scenario_run(
 # ==============================================================================
 # 10. Agentic Gemini AI Layer & Reporting (Modules 11 & 12)
 # ==============================================================================
+
 
 @router.post("/{business_id}/agent/investigate")
 def agent_investigate(
@@ -2507,14 +2655,25 @@ def agent_investigate(
             try:
                 sess_uuid = uuid.UUID(body.session_id)
             except ValueError:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid session UUID format.")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid session UUID format."
+                )
             existing_sess = agent.session_repo.get_session(sess_uuid)
             if not existing_sess:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Agent session {body.session_id} not found.")
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Agent session {body.session_id} not found.",
+                )
             if str(existing_sess.business_id) != str(business_id):
-                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cross-business session access forbidden.")
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Cross-business session access forbidden.",
+                )
             if not existing_sess.user_id or str(existing_sess.user_id) != str(current_user.id):
-                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cross-user session continuation forbidden.")
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Cross-user session continuation forbidden.",
+                )
 
         res = agent.run_investigation(
             business_id=business_id,
@@ -2528,7 +2687,9 @@ def agent_investigate(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
 
 
-@router.post("/{business_id}/agent/sessions/{session_id}/actions", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{business_id}/agent/sessions/{session_id}/actions", status_code=status.HTTP_201_CREATED
+)
 def create_agent_proposed_action(
     business_id: uuid.UUID,
     session_id: uuid.UUID,
@@ -2539,7 +2700,9 @@ def create_agent_proposed_action(
 ) -> Dict[str, Any]:
     try:
         business_service.verify_access(business_id, uuid.UUID(current_user.id))
-        return actions.create(business_id, session_id, uuid.UUID(current_user.id), body.action_type, body.payload)
+        return actions.create(
+            business_id, session_id, uuid.UUID(current_user.id), body.action_type, body.payload
+        )
     except AgentActionNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ValueError as exc:
@@ -2576,7 +2739,8 @@ def confirm_agent_proposed_action(
 ) -> Dict[str, Any]:
     try:
         business_service.verify_access(
-            business_id, uuid.UUID(current_user.id),
+            business_id,
+            uuid.UUID(current_user.id),
             [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
         )
         return actions.confirm(business_id, session_id, action_id, uuid.UUID(current_user.id))
@@ -2601,7 +2765,8 @@ def reject_agent_proposed_action(
 ) -> Dict[str, Any]:
     try:
         business_service.verify_access(
-            business_id, uuid.UUID(current_user.id),
+            business_id,
+            uuid.UUID(current_user.id),
             [BusinessRole.OWNER, BusinessRole.MANAGER, BusinessRole.ACCOUNTANT],
         )
         return actions.reject(business_id, session_id, action_id, uuid.UUID(current_user.id))
@@ -2627,17 +2792,25 @@ def download_confirmed_agent_report(
         business_service.verify_access(business_id, uuid.UUID(current_user.id))
         action = actions.get(business_id, session_id, action_id)
         if action["status"] != "CONFIRMED" or action["action_type"] != "GENERATE_REPORT":
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only a confirmed report proposal can be downloaded.")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Only a confirmed report proposal can be downloaded.",
+            )
         payload = action["payload"]
         if payload["report_type"] == "EXECUTIVE_DOSSIER":
             pdf_bytes = reporter.generate_dossier_pdf(business_id, actor_name=current_user.email)
             filename = f"dossier_{business_id}.pdf"
         else:
             evaluation_id = uuid.UUID(payload["evaluation_id"])
-            pdf_bytes = reporter.generate_decision_brief_pdf(business_id, evaluation_id, actor_name=current_user.email)
+            pdf_bytes = reporter.generate_decision_brief_pdf(
+                business_id, evaluation_id, actor_name=current_user.email
+            )
             filename = f"decision_brief_{evaluation_id}.pdf"
-        return Response(content=pdf_bytes, media_type="application/pdf",
-                        headers={"Content-Disposition": f"attachment; filename={filename}"})
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
+        )
     except AgentActionNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except UnauthorizedBusinessAccessError as exc:
@@ -2675,11 +2848,15 @@ def get_decision_brief_pdf(
 ) -> Response:
     try:
         service.verify_access(business_id, uuid.UUID(current_user.id))
-        pdf_bytes = reporter.generate_decision_brief_pdf(business_id, evaluation_id, actor_name=current_user.email)
+        pdf_bytes = reporter.generate_decision_brief_pdf(
+            business_id, evaluation_id, actor_name=current_user.email
+        )
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
-            headers={"Content-Disposition": f"attachment; filename=decision_brief_{evaluation_id}.pdf"},
+            headers={
+                "Content-Disposition": f"attachment; filename=decision_brief_{evaluation_id}.pdf"
+            },
         )
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -2700,7 +2877,9 @@ def get_customer_ledger_csv(
         return Response(
             content=csv_str,
             media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename=customer_{customer_id}_ledger.csv"},
+            headers={
+                "Content-Disposition": f"attachment; filename=customer_{customer_id}_ledger.csv"
+            },
         )
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
@@ -2721,11 +2900,12 @@ def get_supplier_ledger_csv(
         return Response(
             content=csv_str,
             media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename=supplier_{supplier_id}_ledger.csv"},
+            headers={
+                "Content-Disposition": f"attachment; filename=supplier_{supplier_id}_ledger.csv"
+            },
         )
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
-
 
 
 @router.get("/{business_id}/invoices/{invoice_id}/pdf")
@@ -2738,7 +2918,9 @@ def get_invoice_pdf(
 ) -> Response:
     try:
         service.verify_access(business_id, uuid.UUID(current_user.id))
-        pdf_bytes = reporter.generate_invoice_pdf(business_id, invoice_id, actor_name=current_user.email)
+        pdf_bytes = reporter.generate_invoice_pdf(
+            business_id, invoice_id, actor_name=current_user.email
+        )
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
@@ -2761,7 +2943,9 @@ def get_general_ledger_csv(
 ) -> Response:
     try:
         service.verify_access(business_id, uuid.UUID(current_user.id))
-        csv_str = reporter.export_general_ledger_csv(business_id, uuid.UUID(current_user.id), start_date=start_date, end_date=end_date)
+        csv_str = reporter.export_general_ledger_csv(
+            business_id, uuid.UUID(current_user.id), start_date=start_date, end_date=end_date
+        )
         return Response(
             content=csv_str,
             media_type="text/csv",
@@ -2770,9 +2954,11 @@ def get_general_ledger_csv(
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
 
+
 # ==============================================================================
 # Returns, Financial Periods & Double-Entry General Ledger Endpoints
 # ==============================================================================
+
 
 class SalesReturnRequest(BaseModel):
     invoice_id: uuid.UUID
@@ -2796,7 +2982,6 @@ class PurchaseReturnRequest(BaseModel):
     reason: str = Field(default="Supplier return", min_length=1, max_length=500)
     refund_method: Optional[PaymentMethod] = None
     idempotency_key: str = Field(..., min_length=1, max_length=128)
-
 
 
 class PeriodCreateRequest(BaseModel):
@@ -2973,7 +3158,10 @@ def _filtered_transaction_rows(
     limit: int,
 ) -> List[Dict[str, Any]]:
     if start_date and end_date and start_date > end_date:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="start_date must be on or before end_date.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="start_date must be on or before end_date.",
+        )
     entries = service.get_journal_entries(
         business_id,
         user_id,
@@ -2986,29 +3174,38 @@ def _filtered_transaction_rows(
     for entry in entries:
         if normalized_reference and entry.reference_type.casefold() != normalized_reference:
             continue
-        searchable = " ".join((entry.entry_number, entry.reference_type, entry.description, str(entry.reference_id or ""))).casefold()
+        searchable = " ".join(
+            (
+                entry.entry_number,
+                entry.reference_type,
+                entry.description,
+                str(entry.reference_id or ""),
+            )
+        ).casefold()
         if needle and needle not in searchable:
             continue
-        rows.append({
-            "id": str(entry.id),
-            "entry_number": entry.entry_number,
-            "date": entry.entry_date.isoformat(),
-            "reference_type": entry.reference_type,
-            "reference_id": str(entry.reference_id) if entry.reference_id else None,
-            "description": entry.description,
-            "amount_exact": f"{entry.total_debits.amount:.2f}",
-            "currency": entry.total_debits.currency,
-            "lines": [
-                {
-                    "account_code": line.account_code,
-                    "account_name": line.account_name,
-                    "debit_exact": f"{line.debit.amount:.2f}",
-                    "credit_exact": f"{line.credit.amount:.2f}",
-                    "notes": line.notes,
-                }
-                for line in entry.lines
-            ],
-        })
+        rows.append(
+            {
+                "id": str(entry.id),
+                "entry_number": entry.entry_number,
+                "date": entry.entry_date.isoformat(),
+                "reference_type": entry.reference_type,
+                "reference_id": str(entry.reference_id) if entry.reference_id else None,
+                "description": entry.description,
+                "amount_exact": f"{entry.total_debits.amount:.2f}",
+                "currency": entry.total_debits.currency,
+                "lines": [
+                    {
+                        "account_code": line.account_code,
+                        "account_name": line.account_name,
+                        "debit_exact": f"{line.debit.amount:.2f}",
+                        "credit_exact": f"{line.credit.amount:.2f}",
+                        "notes": line.notes,
+                    }
+                    for line in entry.lines
+                ],
+            }
+        )
         if len(rows) >= limit:
             break
     return rows
@@ -3027,8 +3224,14 @@ def search_transactions(
 ) -> Dict[str, Any]:
     try:
         rows = _filtered_transaction_rows(
-            service, business_id, uuid.UUID(current_user.id), start_date, end_date,
-            reference_type, query, limit,
+            service,
+            business_id,
+            uuid.UUID(current_user.id),
+            start_date,
+            end_date,
+            reference_type,
+            query,
+            limit,
         )
         return {
             "business_id": str(business_id),
@@ -3058,8 +3261,14 @@ def export_transactions_csv(
 ) -> Response:
     try:
         rows = _filtered_transaction_rows(
-            service, business_id, uuid.UUID(current_user.id), start_date, end_date,
-            reference_type, query, 5000,
+            service,
+            business_id,
+            uuid.UUID(current_user.id),
+            start_date,
+            end_date,
+            reference_type,
+            query,
+            5000,
         )
     except UnauthorizedBusinessAccessError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
@@ -3068,16 +3277,36 @@ def export_transactions_csv(
 
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["Date", "Entry number", "Reference type", "Reference ID", "Description", "Amount", "Currency", "Lines"])
+    writer.writerow(
+        [
+            "Date",
+            "Entry number",
+            "Reference type",
+            "Reference ID",
+            "Description",
+            "Amount",
+            "Currency",
+            "Lines",
+        ]
+    )
     for row in rows:
-        writer.writerow([
-            row["date"], row["entry_number"], row["reference_type"], row["reference_id"],
-            sanitize_csv_field(row["description"]), row["amount_exact"], row["currency"],
-            sanitize_csv_field(" | ".join(
-                f"{line['account_code']} {line['account_name']} Dr {line['debit_exact']} Cr {line['credit_exact']}"
-                for line in row["lines"]
-            )),
-        ])
+        writer.writerow(
+            [
+                row["date"],
+                row["entry_number"],
+                row["reference_type"],
+                row["reference_id"],
+                sanitize_csv_field(row["description"]),
+                row["amount_exact"],
+                row["currency"],
+                sanitize_csv_field(
+                    " | ".join(
+                        f"{line['account_code']} {line['account_name']} Dr {line['debit_exact']} Cr {line['credit_exact']}"
+                        for line in row["lines"]
+                    )
+                ),
+            ]
+        )
     return Response(
         content=output.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -3117,16 +3346,16 @@ def get_journal_entries(
                 "currency": e.total_debits.currency,
                 "lines": [
                     {
-                        "id": str(l.id),
-                        "account_code": l.account_code,
-                        "account_name": l.account_name,
-                        "debit": l.debit.to_float(),
-                        "debit_exact": _money_exact(l.debit),
-                        "credit": l.credit.to_float(),
-                        "credit_exact": _money_exact(l.credit),
-                        "notes": l.notes,
+                        "id": str(line.id),
+                        "account_code": line.account_code,
+                        "account_name": line.account_name,
+                        "debit": line.debit.to_float(),
+                        "debit_exact": _money_exact(line.debit),
+                        "credit": line.credit.to_float(),
+                        "credit_exact": _money_exact(line.credit),
+                        "notes": line.notes,
                     }
-                    for l in e.lines
+                    for line in e.lines
                 ],
             }
             for e in entries
@@ -3143,7 +3372,9 @@ def get_trial_balance(
     service: BusinessService = Depends(get_business_service),
 ) -> Dict[str, Any]:
     try:
-        return service.get_trial_balance(business_id, uuid.UUID(current_user.id), as_of_date=as_of_date)
+        return service.get_trial_balance(
+            business_id, uuid.UUID(current_user.id), as_of_date=as_of_date
+        )
     except UnauthorizedBusinessAccessError as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
 

@@ -6,6 +6,7 @@ Phase: Phase 2 (P2-2 - Stage 2 Geographic Infrastructure Hardening).
 """
 
 from unittest.mock import MagicMock
+
 import pytest
 
 from backend.arthlens.infra.database import assert_safe_test_database
@@ -36,6 +37,7 @@ class DummyEngine:
 
             def __exit__(_s, *exc):
                 pass
+
         return _CM()
 
 
@@ -45,20 +47,27 @@ class TestDatabaseSafetyGuard:
     def test_configured_development_database_is_explicitly_rejected(self):
         """Persistent development database 'arthlens' MUST be rejected with RuntimeError."""
         conn = DummyConnection("arthlens")
-        with pytest.raises(RuntimeError, match="Refusing to perform destructive test operations on configured development database"):
+        with pytest.raises(
+            RuntimeError,
+            match="Refusing to perform destructive test operations on configured development database",
+        ):
             assert_safe_test_database(conn, expected_test_db="arthlens_test")
 
     def test_substring_match_arthlens_contest_is_rejected(self):
         """Database 'arthlens_contest' containing 'test' as a substring MUST be rejected."""
         conn = DummyConnection("arthlens_contest")
-        with pytest.raises(RuntimeError, match="does not exactly match the expected configured test database"):
+        with pytest.raises(
+            RuntimeError, match="does not exactly match the expected configured test database"
+        ):
             assert_safe_test_database(conn, expected_test_db="arthlens_test")
 
     def test_arbitrary_database_containing_test_is_rejected(self):
         """Arbitrary databases containing 'test' (e.g., 'test_dev', 'my_test_db') MUST be rejected."""
         for arbitrary_name in ["test_dev", "my_test_db", "test", "production_test"]:
             conn = DummyConnection(arbitrary_name)
-            with pytest.raises(RuntimeError, match="does not exactly match the expected configured test database"):
+            with pytest.raises(
+                RuntimeError, match="does not exactly match the expected configured test database"
+            ):
                 assert_safe_test_database(conn, expected_test_db="arthlens_test")
 
     def test_empty_or_null_database_name_fails_closed(self):
@@ -88,6 +97,8 @@ class TestDatabaseSafetyGuard:
     def test_engine_wrapper_rejects_development_db(self):
         """Safety guard works with engine object wrapping development database."""
         engine = DummyEngine("arthlens")
-        with pytest.raises(RuntimeError, match="Refusing to perform destructive test operations on configured development database"):
+        with pytest.raises(
+            RuntimeError,
+            match="Refusing to perform destructive test operations on configured development database",
+        ):
             assert_safe_test_database(engine, expected_test_db="arthlens_test")
-

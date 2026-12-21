@@ -24,6 +24,7 @@ from backend.arthlens.security.tokens import (
 @dataclass(frozen=True)
 class AuthenticatedUser:
     """Authenticated user context extracted from validated JWT session token."""
+
     id: str
     email: str
     roles: Tuple[str, ...]
@@ -37,6 +38,7 @@ class AuthenticatedUser:
 @dataclass(frozen=True)
 class EndpointPolicy:
     """Declared authorization policy for an API endpoint."""
+
     path: str
     method: str
     allowed_roles: Set[str]
@@ -84,11 +86,25 @@ class EndpointPolicyRegistry:
         self.register("/businesses/{id}", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}", "PUT", allowed_roles=biz_roles)
         self.register("/businesses/{id}", "DELETE", allowed_roles=biz_roles, require_ownership=True)
-        self.register("/businesses/{id}/archive", "POST", allowed_roles=biz_roles, require_ownership=True)
+        self.register(
+            "/businesses/{id}/archive", "POST", allowed_roles=biz_roles, require_ownership=True
+        )
         self.register("/businesses/{id}/members", "GET", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/members", "POST", allowed_roles=biz_roles, require_ownership=True)
-        self.register("/businesses/{id}/members/{id}", "PATCH", allowed_roles=biz_roles, require_ownership=True)
-        self.register("/businesses/{id}/members/{id}", "DELETE", allowed_roles=biz_roles, require_ownership=True)
+        self.register(
+            "/businesses/{id}/members", "POST", allowed_roles=biz_roles, require_ownership=True
+        )
+        self.register(
+            "/businesses/{id}/members/{id}",
+            "PATCH",
+            allowed_roles=biz_roles,
+            require_ownership=True,
+        )
+        self.register(
+            "/businesses/{id}/members/{id}",
+            "DELETE",
+            allowed_roles=biz_roles,
+            require_ownership=True,
+        )
         self.register("/businesses/{id}/activity", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/khata/reconcile", "POST", allowed_roles=biz_roles)
         self.register("/businesses/{id}/customers", "GET", allowed_roles=biz_roles)
@@ -108,9 +124,13 @@ class EndpointPolicyRegistry:
         self.register("/businesses/{id}/inventory/adjust", "POST", allowed_roles=biz_roles)
         self.register("/businesses/{id}/inventory/balances", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/inventory/movements", "GET", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/inventory/unreconciled-costs", "GET", allowed_roles=biz_roles)
+        self.register(
+            "/businesses/{id}/inventory/unreconciled-costs", "GET", allowed_roles=biz_roles
+        )
         self.register("/businesses/{id}/inventory/reconcile-costs", "POST", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/inventory/cost-reconciliation-history", "GET", allowed_roles=biz_roles)
+        self.register(
+            "/businesses/{id}/inventory/cost-reconciliation-history", "GET", allowed_roles=biz_roles
+        )
         self.register("/businesses/{id}/invoices", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/invoices", "POST", allowed_roles=biz_roles)
         self.register("/businesses/{id}/invoices/{id}", "GET", allowed_roles=biz_roles)
@@ -140,7 +160,9 @@ class EndpointPolicyRegistry:
         self.register("/businesses/{id}/goals/{id}/evaluate", "POST", allowed_roles=biz_roles)
         self.register("/businesses/{id}/goals/{id}/milestones", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/goals/{id}/milestones", "POST", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/goals/{id}/milestones/{id}", "DELETE", allowed_roles=biz_roles)
+        self.register(
+            "/businesses/{id}/goals/{id}/milestones/{id}", "DELETE", allowed_roles=biz_roles
+        )
         self.register("/businesses/{id}/goals/{id}/plans", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/goals/{id}/plans", "POST", allowed_roles=biz_roles)
         self.register("/businesses/{id}/goals/{id}/tasks", "GET", allowed_roles=biz_roles)
@@ -159,11 +181,27 @@ class EndpointPolicyRegistry:
         self.register("/businesses/{id}/decisions/history", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/decisions/{id}/versions", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/agent/investigate", "POST", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/agent/sessions/{id}/actions", "POST", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/agent/sessions/{id}/actions", "GET", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/agent/sessions/{id}/actions/{id}/confirm", "POST", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/agent/sessions/{id}/actions/{id}/reject", "POST", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/agent/sessions/{id}/actions/{id}/download", "GET", allowed_roles=biz_roles)
+        self.register(
+            "/businesses/{id}/agent/sessions/{id}/actions", "POST", allowed_roles=biz_roles
+        )
+        self.register(
+            "/businesses/{id}/agent/sessions/{id}/actions", "GET", allowed_roles=biz_roles
+        )
+        self.register(
+            "/businesses/{id}/agent/sessions/{id}/actions/{id}/confirm",
+            "POST",
+            allowed_roles=biz_roles,
+        )
+        self.register(
+            "/businesses/{id}/agent/sessions/{id}/actions/{id}/reject",
+            "POST",
+            allowed_roles=biz_roles,
+        )
+        self.register(
+            "/businesses/{id}/agent/sessions/{id}/actions/{id}/download",
+            "GET",
+            allowed_roles=biz_roles,
+        )
         self.register("/businesses/{id}/scenarios", "POST", allowed_roles=biz_roles)
         self.register("/businesses/{id}/scenarios", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/scenarios/{id}", "DELETE", allowed_roles=biz_roles)
@@ -172,11 +210,19 @@ class EndpointPolicyRegistry:
         self.register("/businesses/{id}/scenarios/{id}/versions", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/scenarios/{id}/runs", "POST", allowed_roles=biz_roles)
         self.register("/businesses/{id}/scenarios/{id}/runs", "GET", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/scenarios/{id}/runs/{id}/replay", "POST", allowed_roles=biz_roles)
+        self.register(
+            "/businesses/{id}/scenarios/{id}/runs/{id}/replay", "POST", allowed_roles=biz_roles
+        )
         self.register("/businesses/{id}/reports/dossier.pdf", "GET", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/reports/decisions/{id}/brief.pdf", "GET", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/reports/customers/{id}/ledger.csv", "GET", allowed_roles=biz_roles)
-        self.register("/businesses/{id}/reports/suppliers/{id}/ledger.csv", "GET", allowed_roles=biz_roles)
+        self.register(
+            "/businesses/{id}/reports/decisions/{id}/brief.pdf", "GET", allowed_roles=biz_roles
+        )
+        self.register(
+            "/businesses/{id}/reports/customers/{id}/ledger.csv", "GET", allowed_roles=biz_roles
+        )
+        self.register(
+            "/businesses/{id}/reports/suppliers/{id}/ledger.csv", "GET", allowed_roles=biz_roles
+        )
         self.register("/businesses/{id}/reports/ledger.csv", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/ledger/journal-entries", "GET", allowed_roles=biz_roles)
         self.register("/businesses/{id}/ledger/trial-balance", "GET", allowed_roles=biz_roles)
@@ -238,6 +284,7 @@ def get_user_repository() -> Any:
     if _user_repo_factory is not None:
         return _user_repo_factory()
     from backend.arthlens.infra.repositories import PostgresUserRepository
+
     return PostgresUserRepository()
 
 
@@ -254,6 +301,7 @@ def get_current_user(request: Request) -> AuthenticatedUser:
     from the authoritative user repository to prevent stale JWT privilege retention.
     Raises 401 Unauthorized if missing, invalid, expired, revoked, or account is deleted.
     """
+    token: Optional[str] = None
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header[7:].strip()
@@ -352,7 +400,9 @@ def require_roles(*roles: Union[Role, str]) -> Callable[[AuthenticatedUser], Aut
     """
     role_strings = {r.value if isinstance(r, Role) else str(r) for r in roles}
 
-    def role_checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+    def role_checker(
+        current_user: AuthenticatedUser = Depends(get_current_user),
+    ) -> AuthenticatedUser:
         if not any(user_role in role_strings for user_role in current_user.roles):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

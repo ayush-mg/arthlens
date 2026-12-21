@@ -59,9 +59,7 @@ class FakeLLMClient(ILLMClient):
                 raise ValueError("task_type keys must be non-empty strings.")
             for response in responses:
                 _validate_response(response)
-                self._responses[task_type].append(
-                    json.loads(_canonical_json(response))
-                )
+                self._responses[task_type].append(json.loads(_canonical_json(response)))
 
     def generate_structured(
         self,
@@ -72,9 +70,7 @@ class FakeLLMClient(ILLMClient):
         _validate_call(prompt, schema, task_type)
         responses = self._responses.get(task_type)
         if not responses:
-            raise LLMFixtureError(
-                f"No fake response remains for task_type {task_type!r}."
-            )
+            raise LLMFixtureError(f"No fake response remains for task_type {task_type!r}.")
         return schema.model_validate(responses.popleft())
 
 
@@ -157,9 +153,7 @@ def _canonical_json(value: Any) -> str:
             for element in item.values():
                 validate(element)
             return
-        raise TypeError(
-            f"LLM fixture value of type {type(item).__name__} is not JSON-compatible."
-        )
+        raise TypeError(f"LLM fixture value of type {type(item).__name__} is not JSON-compatible.")
 
     validate(value)
     return json.dumps(

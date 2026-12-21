@@ -6,9 +6,10 @@ Phase: P1-5 (Database Persistence, Repositories and Integration Tests).
 """
 
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal
 
 
 def _load_env_file() -> None:
@@ -37,9 +38,6 @@ def _load_env_file() -> None:
 _load_env_file()
 
 
-import sys
-
-
 def is_test_environment() -> bool:
     """Check if currently executing within automated test environment."""
     return (
@@ -52,9 +50,9 @@ def is_test_environment() -> bool:
 def _normalize_pg_url(url: str, sync: bool = True) -> str:
     url = url.strip()
     if url.startswith("postgres://"):
-        url = "postgresql+psycopg://" + url[len("postgres://"):]
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
     elif url.startswith("postgresql://") and not url.startswith("postgresql+"):
-        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
     if not sync:
         url = url.replace("postgresql+psycopg://", "postgresql+psycopg_async://")
     return url
@@ -204,9 +202,14 @@ def get_auth_cookie_secure() -> bool:
     return get_environment() == "production"
 
 
-def get_auth_cookie_samesite() -> str:
+def get_auth_cookie_samesite() -> Literal["lax", "strict", "none"]:
     """SameSite cookie attribute (lax, strict, none)."""
-    return os.environ.get("AUTH_COOKIE_SAMESITE", "lax")
+    val = os.environ.get("AUTH_COOKIE_SAMESITE", "lax").strip().lower()
+    if val == "strict":
+        return "strict"
+    if val == "none":
+        return "none"
+    return "lax"
 
 
 def get_rate_limit_per_minute_ip() -> int:
@@ -267,7 +270,6 @@ def get_default_run_cost_reservation() -> float:
         return float(val)
     except ValueError:
         return 0.01
-
 
 
 def get_allowed_origins() -> list[str]:

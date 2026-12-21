@@ -14,11 +14,11 @@ Resolves:
    rounding them at the column scale definition boundary), while preserving the full
    unsigned 64-bit integer range without loss of precision.
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "003_enforce_exact_integer_seed"

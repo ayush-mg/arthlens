@@ -5,8 +5,9 @@ Authoritative Reference: ArthLens Build Handbook v1.0 (Part 10.1, Part 11, Part 
 Phase: P1-6 (Authentication, Roles, RBAC, Audit Events and Rate Limiting).
 """
 
-from datetime import datetime, timedelta, timezone
 import uuid
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -27,13 +28,15 @@ def api_client():
 
 def _auth(user_id: str, email: str, role: Role = Role.ENTREPRENEUR) -> tuple[dict, str]:
     repo = PostgresUserRepository()
-    repo.save({
-        "id": user_id,
-        "email": email,
-        "password_hash": "dummy_pass_csrf",
-        "roles": [role.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    repo.save(
+        {
+            "id": user_id,
+            "email": email,
+            "password_hash": "dummy_pass_csrf",
+            "roles": [role.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     token, _ = create_access_token(user_id=user_id, email=email, roles=[role.value])
     return {get_auth_cookie_name(): token, "arthlens_csrf": "test-csrf"}, token
 

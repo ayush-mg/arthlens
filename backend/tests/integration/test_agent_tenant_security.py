@@ -10,18 +10,15 @@ Validates:
 6. Strict schema validation rejects unsupported LLM-generated arguments.
 """
 
-from datetime import date
-from decimal import Decimal
-from typing import Any, Dict, Type, TypeVar
 import uuid
+from typing import Type, TypeVar
+
 import pytest
 from pydantic import BaseModel
 
 from backend.arthlens.agent.business_agent import (
     AgentExecutionContext,
     BusinessAgent,
-    CopilotPlanOutput,
-    CopilotSynthesisOutput,
     StepPlanItem,
 )
 from backend.arthlens.agent.business_tools import BusinessToolRegistry
@@ -29,8 +26,6 @@ from backend.arthlens.domain.business import (
     Business,
     Customer,
     Money,
-    MovementType,
-    PaymentMethod,
     Product,
     Supplier,
 )
@@ -39,16 +34,13 @@ from backend.arthlens.infra.business_repositories import (
     PostgresAgentSessionRepository,
     PostgresBusinessRepository,
     PostgresCustomerRepository,
-    PostgresInventoryRepository,
     PostgresProductRepository,
-    PostgresSalesInvoiceRepository,
     PostgresSupplierRepository,
 )
 from backend.arthlens.infra.repositories import PostgresUserRepository
 from backend.arthlens.security.password import hash_password
 from backend.arthlens.security.roles import Role
 from backend.arthlens.services.business_service import (
-    BusinessService,
     UnauthorizedBusinessAccessError,
 )
 
@@ -92,15 +84,16 @@ def two_tenants():
     cust_repo = PostgresCustomerRepository()
     sup_repo = PostgresSupplierRepository()
     prod_repo = PostgresProductRepository()
-    inv_repo = PostgresInventoryRepository()
 
     # User & Business A (Attacker / Current Authenticated Tenant)
-    user_a = user_repo.save({
-        "email": f"attacker_a_{uuid.uuid4().hex[:6]}@arthlens.org",
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_a = user_repo.save(
+        {
+            "email": f"attacker_a_{uuid.uuid4().hex[:6]}@arthlens.org",
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     biz_a = Business(
         id=uuid.uuid4(),
         owner_id=user_a,
@@ -136,12 +129,14 @@ def two_tenants():
     prod_repo.create(prod_a)
 
     # User & Business B (Victim Tenant)
-    user_b = user_repo.save({
-        "email": f"victim_b_{uuid.uuid4().hex[:6]}@arthlens.org",
-        "password_hash": hash_password("ValidPassword2026!"),
-        "roles": [Role.ENTREPRENEUR.value],
-        "quota_counters": {"runs_today": 0},
-    })
+    user_b = user_repo.save(
+        {
+            "email": f"victim_b_{uuid.uuid4().hex[:6]}@arthlens.org",
+            "password_hash": hash_password("ValidPassword2026!"),
+            "roles": [Role.ENTREPRENEUR.value],
+            "quota_counters": {"runs_today": 0},
+        }
+    )
     biz_b = Business(
         id=uuid.uuid4(),
         owner_id=user_b,
@@ -238,8 +233,12 @@ def test_malicious_llm_cannot_override_business_id(two_tenants):
 
     # Verify that every executed step ran under Business A, NOT Business B
     for step in res.plan:
-        assert step.arguments["business_id"] == str(data["biz_a"].id), "Adversarial business_id was not overridden!"
-        assert step.arguments["user_id"] == str(data["user_a"]), "Authenticated user_id was not injected!"
+        assert step.arguments["business_id"] == str(data["biz_a"].id), (
+            "Adversarial business_id was not overridden!"
+        )
+        assert step.arguments["user_id"] == str(data["user_a"]), (
+            "Authenticated user_id was not injected!"
+        )
 
 
 def test_cross_business_customer_ledger_attack_fails_closed(two_tenants):
@@ -456,7 +455,9 @@ def test_intra_tenant_session_hijacking_fails_closed(two_tenants):
             context=context_other,
         )
 
-    assert "does not belong to authorized business" in str(exc_info.value) or "user" in str(exc_info.value)
+    assert "does not belong to authorized business" in str(exc_info.value) or "user" in str(
+        exc_info.value
+    )
 
 
 def test_production_agent_execution_requires_trusted_context(monkeypatch, two_tenants):
@@ -476,4 +477,6 @@ def test_production_agent_execution_requires_trusted_context(monkeypatch, two_te
             user_id=None,
         )
 
-    assert "Authenticated AgentExecutionContext is required for agent execution" in str(exc_info.value)
+    assert "Authenticated AgentExecutionContext is required for agent execution" in str(
+        exc_info.value
+    )

@@ -19,8 +19,9 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from backend.arthlens.infra.database import assert_safe_test_database, get_engine
 from sqlalchemy import inspect, text
+
+from backend.arthlens.infra.database import assert_safe_test_database, get_engine
 
 
 @pytest.fixture(scope="module")
@@ -80,15 +81,31 @@ class TestAlembicMigrations:
             {
                 "purchases": {"return_credit_amount"},
                 "inventory_movements": {
-                    "cost_reconciliation_status", "source_purchase_item_id", "reconciled_at",
-                    "reconciled_by_user_id", "reconciliation_note",
+                    "cost_reconciliation_status",
+                    "source_purchase_item_id",
+                    "reconciled_at",
+                    "reconciled_by_user_id",
+                    "reconciliation_note",
                 },
                 "inventory_cost_reconciliations": {
-                    "id", "business_id", "mode", "status", "created_by", "summary", "created_at",
+                    "id",
+                    "business_id",
+                    "mode",
+                    "status",
+                    "created_by",
+                    "summary",
+                    "created_at",
                 },
                 "inventory_cost_reconciliation_events": {
-                    "id", "reconciliation_id", "movement_id", "product_id", "classification",
-                    "prior_cost_basis", "resolved_cost_basis", "source_evidence", "resolution_note",
+                    "id",
+                    "reconciliation_id",
+                    "movement_id",
+                    "product_id",
+                    "classification",
+                    "prior_cost_basis",
+                    "resolved_cost_basis",
+                    "source_evidence",
+                    "resolution_note",
                     "created_at",
                 },
             },
@@ -97,17 +114,36 @@ class TestAlembicMigrations:
             "021_business_scenario_versions",
             {
                 "business_scenarios": {
-                    "id", "business_id", "created_by_user_id", "name", "description",
-                    "current_version", "created_at", "updated_at",
+                    "id",
+                    "business_id",
+                    "created_by_user_id",
+                    "name",
+                    "description",
+                    "current_version",
+                    "created_at",
+                    "updated_at",
                 },
                 "business_scenario_versions": {
-                    "id", "scenario_id", "version_number", "assumptions", "baseline_snapshot_hash",
-                    "created_by_user_id", "created_at",
+                    "id",
+                    "scenario_id",
+                    "version_number",
+                    "assumptions",
+                    "baseline_snapshot_hash",
+                    "created_by_user_id",
+                    "created_at",
                 },
                 "business_simulation_runs": {
-                    "id", "business_id", "scenario_version_id", "random_seed", "iterations",
-                    "distribution_config", "baseline_snapshot_hash", "model_version", "result",
-                    "created_by_user_id", "created_at",
+                    "id",
+                    "business_id",
+                    "scenario_version_id",
+                    "random_seed",
+                    "iterations",
+                    "distribution_config",
+                    "baseline_snapshot_hash",
+                    "model_version",
+                    "result",
+                    "created_by_user_id",
+                    "created_at",
                 },
             },
         ),
@@ -115,21 +151,53 @@ class TestAlembicMigrations:
             "022_goal_planning_records",
             {
                 "goal_milestones": {
-                    "id", "business_id", "goal_id", "title", "target_date", "target_value",
-                    "created_by_user_id", "created_at",
+                    "id",
+                    "business_id",
+                    "goal_id",
+                    "title",
+                    "target_date",
+                    "target_value",
+                    "created_by_user_id",
+                    "created_at",
                 },
                 "goal_action_plans": {
-                    "id", "business_id", "goal_id", "title", "description", "status",
-                    "created_by_user_id", "created_at",
+                    "id",
+                    "business_id",
+                    "goal_id",
+                    "title",
+                    "description",
+                    "status",
+                    "created_by_user_id",
+                    "created_at",
                 },
                 "goal_action_tasks": {
-                    "id", "business_id", "goal_id", "plan_id", "title", "description",
-                    "assigned_member_id", "priority", "status", "due_date", "expected_financial_impact",
-                    "created_by_user_id", "created_at", "updated_at",
+                    "id",
+                    "business_id",
+                    "goal_id",
+                    "plan_id",
+                    "title",
+                    "description",
+                    "assigned_member_id",
+                    "priority",
+                    "status",
+                    "due_date",
+                    "expected_financial_impact",
+                    "created_by_user_id",
+                    "created_at",
+                    "updated_at",
                 },
                 "goal_progress_snapshots": {
-                    "id", "business_id", "goal_id", "as_of_date", "planned_value", "actual_value",
-                    "deviation_value", "status", "explanation", "evidence_items", "created_by_user_id",
+                    "id",
+                    "business_id",
+                    "goal_id",
+                    "as_of_date",
+                    "planned_value",
+                    "actual_value",
+                    "deviation_value",
+                    "status",
+                    "explanation",
+                    "evidence_items",
+                    "created_by_user_id",
                     "created_at",
                 },
             },
@@ -138,7 +206,10 @@ class TestAlembicMigrations:
             "023_decision_version_graphs",
             {
                 "decision_evaluations": {
-                    "version_number", "parent_decision_id", "causal_graph", "evidence_items",
+                    "version_number",
+                    "parent_decision_id",
+                    "causal_graph",
+                    "evidence_items",
                 },
             },
         ),
@@ -146,8 +217,17 @@ class TestAlembicMigrations:
             "024_agent_action_confirmation",
             {
                 "agent_proposed_actions": {
-                    "id", "business_id", "session_id", "action_type", "payload", "status",
-                    "created_by_user_id", "confirmed_by_user_id", "result", "created_at", "updated_at",
+                    "id",
+                    "business_id",
+                    "session_id",
+                    "action_type",
+                    "payload",
+                    "status",
+                    "created_by_user_id",
+                    "confirmed_by_user_id",
+                    "result",
+                    "created_at",
+                    "updated_at",
                 },
             },
         ),
@@ -159,11 +239,22 @@ class TestAlembicMigrations:
             "026_auth_otp_and_google_oauth",
             {
                 "users": {
-                    "email_verified", "google_sub", "auth_provider", "two_factor_enabled",
+                    "email_verified",
+                    "google_sub",
+                    "auth_provider",
+                    "two_factor_enabled",
                 },
                 "auth_otp_challenges": {
-                    "id", "user_id", "email", "purpose", "code_hash", "attempts",
-                    "max_attempts", "expires_at", "consumed_at", "created_at",
+                    "id",
+                    "user_id",
+                    "email",
+                    "purpose",
+                    "code_hash",
+                    "attempts",
+                    "max_attempts",
+                    "expires_at",
+                    "consumed_at",
+                    "created_at",
                 },
             },
         ),
@@ -172,7 +263,9 @@ class TestAlembicMigrations:
     @staticmethod
     def _assert_schema_columns(inspector, expected_columns):
         for table_name, expected in expected_columns.items():
-            assert inspector.has_table(table_name), f"Migration did not create expected table: {table_name}"
+            assert inspector.has_table(table_name), (
+                f"Migration did not create expected table: {table_name}"
+            )
             actual = {column["name"] for column in inspector.get_columns(table_name)}
             missing = set(expected) - actual
             assert not missing, f"{table_name} is missing expected columns: {sorted(missing)}"
@@ -205,12 +298,17 @@ class TestAlembicMigrations:
             assert not inspector.has_table("business_scenarios")
             assert not inspector.has_table("goal_milestones")
             assert not inspector.has_table("auth_otp_challenges")
-            baseline_inventory_columns = {column["name"] for column in inspector.get_columns("inventory_movements")}
+            baseline_inventory_columns = {
+                column["name"] for column in inspector.get_columns("inventory_movements")
+            }
             assert "cost_reconciliation_status" not in baseline_inventory_columns
             baseline_user_columns = {column["name"] for column in inspector.get_columns("users")}
-            assert not {"email_verified", "google_sub", "auth_provider", "two_factor_enabled"}.intersection(
-                baseline_user_columns
-            )
+            assert not {
+                "email_verified",
+                "google_sub",
+                "auth_provider",
+                "two_factor_enabled",
+            }.intersection(baseline_user_columns)
 
             for revision, expected_columns in self.MIGRATION_SCHEMA:
                 command.upgrade(alembic_cfg, revision)
@@ -227,7 +325,8 @@ class TestAlembicMigrations:
 
                 if revision == "020_inventory_cost_reconciliation":
                     constraints = {
-                        item["name"] for item in inspector.get_check_constraints("inventory_movements")
+                        item["name"]
+                        for item in inspector.get_check_constraints("inventory_movements")
                     }
                     assert "check_inventory_cost_reconciliation_status" in constraints
                     purchase_constraints = {
@@ -236,15 +335,18 @@ class TestAlembicMigrations:
                     assert "check_purchase_return_credit_nonnegative" in purchase_constraints
                 elif revision == "023_decision_version_graphs":
                     constraints = {
-                        item["name"] for item in inspector.get_check_constraints("decision_evaluations")
+                        item["name"]
+                        for item in inspector.get_check_constraints("decision_evaluations")
                     }
                     assert "check_decision_version_number_positive" in constraints
                 elif revision == "024_agent_action_confirmation":
                     constraints = {
-                        item["name"] for item in inspector.get_check_constraints("agent_proposed_actions")
+                        item["name"]
+                        for item in inspector.get_check_constraints("agent_proposed_actions")
                     }
                     assert {
-                        "check_agent_proposed_action_status", "check_agent_proposed_action_type",
+                        "check_agent_proposed_action_status",
+                        "check_agent_proposed_action_type",
                     }.issubset(constraints)
                 elif revision == "025_workspace_role_matrix":
                     role_constraint = next(
@@ -261,14 +363,14 @@ class TestAlembicMigrations:
                     assert "'VIEWER'" in normalized_constraint
                 elif revision == "026_auth_otp_and_google_oauth":
                     constraints = {
-                        item["name"] for item in inspector.get_check_constraints("auth_otp_challenges")
+                        item["name"]
+                        for item in inspector.get_check_constraints("auth_otp_challenges")
                     }
                     assert {
-                        "check_auth_otp_purpose", "check_auth_otp_attempts",
+                        "check_auth_otp_purpose",
+                        "check_auth_otp_attempts",
                     }.issubset(constraints)
-                    indexes = {
-                        item["name"]: item for item in inspector.get_indexes("users")
-                    }
+                    indexes = {item["name"]: item for item in inspector.get_indexes("users")}
                     assert indexes["ix_users_google_sub"]["unique"] is True
                     otp_indexes = {
                         item["name"] for item in inspector.get_indexes("auth_otp_challenges")
@@ -324,7 +426,9 @@ class TestAlembicMigrations:
         missing = [fragment for fragment in expected_ddl if fragment not in generated_sql]
         assert not missing, f"Offline migration plan omitted expected schema DDL: {missing}"
         ddl_positions = [generated_sql.index(fragment) for fragment in expected_ddl]
-        assert ddl_positions == sorted(ddl_positions), "Migration DDL was emitted out of revision order."
+        assert ddl_positions == sorted(ddl_positions), (
+            "Migration DDL was emitted out of revision order."
+        )
 
     def test_policy_lifecycle_migration_downgrades_unverified_legacy_records(self, alembic_cfg):
         """Legacy ACTIVE documents and APPROVED rules cannot survive as verified state."""
@@ -338,7 +442,9 @@ class TestAlembicMigrations:
         try:
             with engine.begin() as connection:
                 connection.execute(
-                    text("INSERT INTO users (id, email, password_hash) VALUES (:id, :email, 'test-hash')"),
+                    text(
+                        "INSERT INTO users (id, email, password_hash) VALUES (:id, :email, 'test-hash')"
+                    ),
                     {"id": user_id, "email": email},
                 )
                 connection.execute(
@@ -358,11 +464,15 @@ class TestAlembicMigrations:
             command.upgrade(alembic_cfg, "head")
             with engine.connect() as connection:
                 document = connection.execute(
-                    text("SELECT status, verified_by, source_version_id FROM policy_documents WHERE id = :id"),
+                    text(
+                        "SELECT status, verified_by, source_version_id FROM policy_documents WHERE id = :id"
+                    ),
                     {"id": document_id},
                 ).one()
                 rule = connection.execute(
-                    text("SELECT status, approved_by, approved_at FROM policy_rules WHERE id = :id"),
+                    text(
+                        "SELECT status, approved_by, approved_at FROM policy_rules WHERE id = :id"
+                    ),
                     {"id": rule_id},
                 ).one()
             assert document.status == "PENDING_REVIEW"
@@ -374,7 +484,9 @@ class TestAlembicMigrations:
         finally:
             with engine.begin() as connection:
                 connection.execute(text("DELETE FROM policy_rules WHERE id = :id"), {"id": rule_id})
-                connection.execute(text("DELETE FROM policy_documents WHERE id = :id"), {"id": document_id})
+                connection.execute(
+                    text("DELETE FROM policy_documents WHERE id = :id"), {"id": document_id}
+                )
                 connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
             command.upgrade(alembic_cfg, "head")
 
@@ -447,7 +559,9 @@ class TestAlembicMigrations:
               AND trigger_name = 'trg_quantities_immutable';
             """)
             result = conn.execute(query).scalar()
-            assert result == "trg_quantities_immutable", "trg_quantities_immutable trigger not found"
+            assert result == "trg_quantities_immutable", (
+                "trg_quantities_immutable trigger not found"
+            )
 
     def test_audit_events_immutability_trigger_installed(self):
         """PostgreSQL trigger trg_audit_events_immutable is installed on audit_events."""
@@ -460,7 +574,9 @@ class TestAlembicMigrations:
               AND trigger_name = 'trg_audit_events_immutable';
             """)
             result = conn.execute(query).scalar()
-            assert result == "trg_audit_events_immutable", "trg_audit_events_immutable trigger not found"
+            assert result == "trg_audit_events_immutable", (
+                "trg_audit_events_immutable trigger not found"
+            )
 
     def test_mvp_roles_seeded(self):
         """Migration 004 seeds the three MVP roles: ENTREPRENEUR, STEWARD, ADMIN."""
@@ -490,7 +606,9 @@ class TestAlembicMigrations:
         engine.dispose()
         inspector_after = inspect(engine)
         restored_tables = set(inspector_after.get_table_names())
-        assert self.EXPECTED_TABLES.issubset(restored_tables), "Re-upgrade failed to restore all tables"
+        assert self.EXPECTED_TABLES.issubset(restored_tables), (
+            "Re-upgrade failed to restore all tables"
+        )
 
     def test_downgrade_out_of_range_seed_guard_and_safe_revert(self, alembic_cfg):
         """
@@ -508,11 +626,15 @@ class TestAlembicMigrations:
 
         with engine.begin() as conn:
             conn.execute(
-                text("INSERT INTO users (id, email, password_hash) VALUES (:id, 'guard@test.org', 'pwd') ON CONFLICT DO NOTHING;"),
+                text(
+                    "INSERT INTO users (id, email, password_hash) VALUES (:id, 'guard@test.org', 'pwd') ON CONFLICT DO NOTHING;"
+                ),
                 {"id": user_id},
             )
             conn.execute(
-                text("INSERT INTO scenarios (id, owner_id, name, scenario) VALUES (:id, :owner_id, 'Guard', '{}'::jsonb);"),
+                text(
+                    "INSERT INTO scenarios (id, owner_id, name, scenario) VALUES (:id, :owner_id, 'Guard', '{}'::jsonb);"
+                ),
                 {"id": scenario_id, "owner_id": user_id},
             )
             # Insert seed > max signed BIGINT (18446744073709551615 > 9223372036854775807)
@@ -527,7 +649,10 @@ class TestAlembicMigrations:
         engine.dispose()
 
         # Downgrade 002 -> 001 must be REFUSED with clear ValueError
-        with pytest.raises(ValueError, match="Cannot downgrade migration 002_seed_and_immutability: found 1 simulation_run record"):
+        with pytest.raises(
+            ValueError,
+            match="Cannot downgrade migration 002_seed_and_immutability: found 1 simulation_run record",
+        ):
             command.downgrade(alembic_cfg, "001_initial_schema")
 
         engine.dispose()
@@ -555,7 +680,9 @@ class TestAlembicMigrations:
 
         engine.dispose()
         inspector_head = inspect(engine)
-        seed_col_head = next(c for c in inspector_head.get_columns("simulation_runs") if c["name"] == "seed")
+        seed_col_head = next(
+            c for c in inspector_head.get_columns("simulation_runs") if c["name"] == "seed"
+        )
         assert "NUMERIC" in str(seed_col_head["type"]).upper()
 
     def test_downgrade_003_to_002_and_safe_revert(self, alembic_cfg):
@@ -575,7 +702,9 @@ class TestAlembicMigrations:
         command.upgrade(alembic_cfg, "head")
         engine.dispose()
         inspector_head = inspect(engine)
-        seed_col_head = next(c for c in inspector_head.get_columns("simulation_runs") if c["name"] == "seed")
+        seed_col_head = next(
+            c for c in inspector_head.get_columns("simulation_runs") if c["name"] == "seed"
+        )
         assert "NUMERIC" in str(seed_col_head["type"]).upper()
 
     def test_geo_coverage_status_migration_006(self, alembic_cfg):
@@ -645,7 +774,6 @@ class TestAlembicMigrations:
         constraints_head = {c["name"] for c in inspector_head.get_check_constraints("geo_units")}
         assert "check_geo_unit_coverage_status" in constraints_head
 
-
     def test_task_priority_migration_013(self, alembic_cfg):
         """Migration 013 adds priority column and status/priority CHECK constraints to tasks."""
         engine = get_engine()
@@ -678,6 +806,8 @@ class TestAlembicMigrations:
         inspector_restored = inspect(engine)
         cols_restored = {c["name"]: c for c in inspector_restored.get_columns("tasks")}
         assert "priority" in cols_restored
-        constraints_restored = {c["name"] for c in inspector_restored.get_check_constraints("tasks")}
+        constraints_restored = {
+            c["name"] for c in inspector_restored.get_check_constraints("tasks")
+        }
         assert "check_task_status" in constraints_restored
         assert "check_task_priority" in constraints_restored

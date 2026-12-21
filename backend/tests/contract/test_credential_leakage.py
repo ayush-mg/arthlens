@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from fastapi import HTTPException, Request
+
 from backend.arthlens.llm.provider import CredentialFirewall
 from backend.arthlens.security.rbac import get_current_user
 
@@ -60,11 +61,7 @@ def _get_git_tracked_files(repo_root: Path) -> list[Path]:
             text=True,
             check=True,
         )
-        return [
-            repo_root / line.strip()
-            for line in result.stdout.splitlines()
-            if line.strip()
-        ]
+        return [repo_root / line.strip() for line in result.stdout.splitlines() if line.strip()]
     except Exception as exc:
         pytest.skip(f"Git unavailable or not a git repository: {exc}")
 
@@ -126,9 +123,8 @@ def test_no_configured_secrets_leaked_in_git_tracked_files():
             if re.search(r"\bAQ\.[a-zA-Z0-9_-]{30,}\b", content):
                 leaks.append(f"Google GenAI API token pattern found in '{rel_path}'")
 
-    assert not leaks, (
-        f"Found {len(leaks)} credential leak(s) in git-tracked files:\n"
-        + "\n".join(leaks)
+    assert not leaks, f"Found {len(leaks)} credential leak(s) in git-tracked files:\n" + "\n".join(
+        leaks
     )
 
 
@@ -152,7 +148,9 @@ def test_credential_firewall_redacts_configured_secrets(monkeypatch):
 @pytest.mark.contract
 def test_credential_firewall_redacts_url_query_params():
     """Ensure URL query parameters carrying credentials are sanitized."""
-    raw_url = "https://generativelanguage.googleapis.com/v1beta/models?key=AIzaSyFakeKey1234567890abcdef"
+    raw_url = (
+        "https://generativelanguage.googleapis.com/v1beta/models?key=AIzaSyFakeKey1234567890abcdef"
+    )
     sanitized = CredentialFirewall.sanitize(raw_url)
 
     assert "AIzaSyFakeKey1234567890abcdef" not in sanitized
@@ -172,20 +170,22 @@ def test_credential_firewall_redacts_bearer_tokens():
 @pytest.mark.contract
 def test_query_string_token_is_not_an_authentication_credential():
     """A token supplied in a URL must never authenticate an API request."""
-    request = Request({
-        "type": "http",
-        "asgi": {"version": "3.0", "spec_version": "2.3"},
-        "http_version": "1.1",
-        "method": "GET",
-        "scheme": "https",
-        "path": "/auth/me",
-        "raw_path": b"/auth/me",
-        "query_string": b"token=not-a-session-token",
-        "root_path": "",
-        "headers": [],
-        "client": ("127.0.0.1", 12345),
-        "server": ("localhost", 443),
-    })
+    request = Request(
+        {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "https",
+            "path": "/auth/me",
+            "raw_path": b"/auth/me",
+            "query_string": b"token=not-a-session-token",
+            "root_path": "",
+            "headers": [],
+            "client": ("127.0.0.1", 12345),
+            "server": ("localhost", 443),
+        }
+    )
     with pytest.raises(HTTPException) as error:
         get_current_user(request)
     assert error.value.status_code == 401

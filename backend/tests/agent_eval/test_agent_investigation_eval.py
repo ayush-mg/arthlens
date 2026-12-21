@@ -71,7 +71,10 @@ class _ToolRegistry:
         self.confirm_calls = 0
 
     def get_tool_schemas(self):
-        return [{"name": name, "parameters": {"type": "object", "properties": {}}} for name in self._tools]
+        return [
+            {"name": name, "parameters": {"type": "object", "properties": {}}}
+            for name in self._tools
+        ]
 
     def execute_tool(self, tool_name, arguments, *, trusted_session_id=None):
         self.calls.append((tool_name, dict(arguments), trusted_session_id))
@@ -90,7 +93,11 @@ class _ToolRegistry:
             return {"overall_score": 76, "grade": "HEALTHY"}
         if tool_name == "identify_data_gaps":
             supplied = arguments.get("supplied_inputs", {})
-            missing = [name for name in ("machine_cost", "down_payment", "loan_interest_rate_pct") if name not in supplied]
+            missing = [
+                name
+                for name in ("machine_cost", "down_payment", "loan_interest_rate_pct")
+                if name not in supplied
+            ]
             return {
                 "has_data_gaps": bool(missing),
                 "missing_inputs": missing,
@@ -116,29 +123,31 @@ def _agent(registry, llm, session_repo=None):
 
 def test_investigation_chains_verified_read_output_into_evaluator():
     registry = _ToolRegistry(["get_cash_position", "evaluate_business_viability"])
-    llm = _PlannedLLM([
-        _plan(
-            "BUSINESS_VIABILITY_INVESTIGATION",
-            ("get_cash_position", {}),
-            (
-                "evaluate_business_viability",
-                {
-                    "inputs": {
-                        "current_monthly_revenue": 10000,
-                        "variable_cost_pct": 40,
-                        "monthly_fixed_costs": 3000,
-                        "cash_balance": {"$ref": {"step_id": 1, "path": "result.cash_balance"}},
-                        "monthly_debt_service": 500,
-                        "current_working_capital": 1000,
-                        "monthly_revenue_growth_pct": 2,
-                        "annual_interest_rate_pct": 10,
-                        "monthly_capex": 200,
-                        "current_debt": 4000,
-                    }
-                },
-            ),
-        )
-    ])
+    llm = _PlannedLLM(
+        [
+            _plan(
+                "BUSINESS_VIABILITY_INVESTIGATION",
+                ("get_cash_position", {}),
+                (
+                    "evaluate_business_viability",
+                    {
+                        "inputs": {
+                            "current_monthly_revenue": 10000,
+                            "variable_cost_pct": 40,
+                            "monthly_fixed_costs": 3000,
+                            "cash_balance": {"$ref": {"step_id": 1, "path": "result.cash_balance"}},
+                            "monthly_debt_service": 500,
+                            "current_working_capital": 1000,
+                            "monthly_revenue_growth_pct": 2,
+                            "annual_interest_rate_pct": 10,
+                            "monthly_capex": 200,
+                            "current_debt": 4000,
+                        }
+                    },
+                ),
+            )
+        ]
+    )
     agent = _agent(registry, llm)
     business_id, user_id = uuid.uuid4(), uuid.uuid4()
     query = (
@@ -153,7 +162,9 @@ def test_investigation_chains_verified_read_output_into_evaluator():
         context=AgentExecutionContext(user_id=user_id, business_id=business_id),
     )
 
-    evaluation = next(step for step in result.plan if step.tool_name == "evaluate_business_viability")
+    evaluation = next(
+        step for step in result.plan if step.tool_name == "evaluate_business_viability"
+    )
     assert [step.status for step in result.plan] == ["EXECUTED", "EXECUTED"]
     assert evaluation.result["inputs_used"]["cash_balance"] == 8200
     assert result.decision_outcome == "FEASIBLE"
@@ -161,13 +172,15 @@ def test_investigation_chains_verified_read_output_into_evaluator():
 
 
 def test_missing_purchase_terms_return_clarification_without_evaluation():
-    registry = _ToolRegistry([
-        "get_cash_position",
-        "get_working_capital",
-        "get_profit_and_loss",
-        "identify_data_gaps",
-        "evaluate_decision_model",
-    ])
+    registry = _ToolRegistry(
+        [
+            "get_cash_position",
+            "get_working_capital",
+            "get_profit_and_loss",
+            "identify_data_gaps",
+            "evaluate_decision_model",
+        ]
+    )
     agent = _agent(registry, DeterministicStructuredLLMClient())
     business_id, user_id = uuid.uuid4(), uuid.uuid4()
 
@@ -185,23 +198,27 @@ def test_missing_purchase_terms_return_clarification_without_evaluation():
 
 
 def test_read_tool_error_triggers_one_shot_replan_and_recovery():
-    registry = _ToolRegistry([
-        "get_cash_position",
-        "get_working_capital",
-        "get_business_health",
-    ])
-    llm = _PlannedLLM([
-        _plan(
-            "BUSINESS_HEALTH_INVESTIGATION",
-            ("get_cash_position", {}),
-            ("get_working_capital", {}),
-        ),
-        _plan(
-            "BUSINESS_HEALTH_INVESTIGATION",
-            ("get_cash_position", {}),
-            ("get_business_health", {}),
-        ),
-    ])
+    registry = _ToolRegistry(
+        [
+            "get_cash_position",
+            "get_working_capital",
+            "get_business_health",
+        ]
+    )
+    llm = _PlannedLLM(
+        [
+            _plan(
+                "BUSINESS_HEALTH_INVESTIGATION",
+                ("get_cash_position", {}),
+                ("get_working_capital", {}),
+            ),
+            _plan(
+                "BUSINESS_HEALTH_INVESTIGATION",
+                ("get_cash_position", {}),
+                ("get_business_health", {}),
+            ),
+        ]
+    )
     agent = _agent(registry, llm)
     business_id, user_id = uuid.uuid4(), uuid.uuid4()
 
@@ -225,19 +242,21 @@ def test_read_tool_error_triggers_one_shot_replan_and_recovery():
 
 def test_action_proposal_is_returned_pending_user_confirmation():
     registry = _ToolRegistry(["get_cash_position", "propose_agent_action"])
-    llm = _PlannedLLM([
-        _plan(
-            "GENERAL_FINANCIAL_INQUIRY",
-            ("get_cash_position", {}),
-            (
-                "propose_agent_action",
-                {
-                    "action_type": "GENERATE_REPORT",
-                    "payload": {"report_type": "EXECUTIVE_DOSSIER"},
-                },
-            ),
-        )
-    ])
+    llm = _PlannedLLM(
+        [
+            _plan(
+                "GENERAL_FINANCIAL_INQUIRY",
+                ("get_cash_position", {}),
+                (
+                    "propose_agent_action",
+                    {
+                        "action_type": "GENERATE_REPORT",
+                        "payload": {"report_type": "EXECUTIVE_DOSSIER"},
+                    },
+                ),
+            )
+        ]
+    )
     agent = _agent(registry, llm)
     business_id, user_id = uuid.uuid4(), uuid.uuid4()
 

@@ -1,4 +1,3 @@
-import os
 import sys
 from logging.config import fileConfig
 from pathlib import Path
@@ -12,8 +11,8 @@ root_dir = backend_dir.parent
 sys.path.insert(0, str(backend_dir))
 sys.path.insert(0, str(root_dir))
 
-from backend.arthlens.infra.config import get_database_url
-from backend.arthlens.infra.models import Base
+from backend.arthlens.infra.config import get_database_url  # noqa: E402
+from backend.arthlens.infra.models import Base  # noqa: E402
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

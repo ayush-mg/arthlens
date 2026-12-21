@@ -7,19 +7,21 @@ Phase: P1-6 (Authentication, Roles, RBAC, Audit Events and Rate Limiting).
 
 import hmac
 import re
+import uuid
 from typing import Any, Callable, Tuple
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.concurrency import run_in_threadpool
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.routing import Match
 
 from backend.arthlens.api.admin import router as admin_router
 from backend.arthlens.api.auth import router as auth_router
 from backend.arthlens.api.business import router as business_router
+from backend.arthlens.infra.business_repositories import PostgresBusinessRepository
 from backend.arthlens.infra.config import (
     get_allowed_origins,
     get_auth_cookie_name,
@@ -30,17 +32,14 @@ from backend.arthlens.infra.config import (
 )
 from backend.arthlens.infra.database import get_session_factory
 from backend.arthlens.security.rate_limit import get_rate_limiter
-from backend.arthlens.security.tokens import (
-    decode_access_token,
-    TokenExpiredError,
-    TokenRevokedError,
-    TokenInvalidError,
-)
-from backend.arthlens.security.rbac import get_policy_registry, get_user_repository, EndpointPolicy
-from backend.arthlens.domain.business import BusinessRole
+from backend.arthlens.security.rbac import EndpointPolicy, get_policy_registry, get_user_repository
 from backend.arthlens.security.roles import Role
-from backend.arthlens.infra.business_repositories import PostgresBusinessRepository
-import uuid
+from backend.arthlens.security.tokens import (
+    TokenExpiredError,
+    TokenInvalidError,
+    TokenRevokedError,
+    decode_access_token,
+)
 
 
 class RateLimitingMiddleware(BaseHTTPMiddleware):
@@ -130,7 +129,11 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
             if has_cookie and not has_bearer:
                 csrf_cookie = request.cookies.get("arthlens_csrf")
                 csrf_header = request.headers.get("X-CSRF-Token")
-                if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+                if (
+                    not csrf_cookie
+                    or not csrf_header
+                    or not hmac.compare_digest(csrf_cookie, csrf_header)
+                ):
                     return JSONResponse(
                         status_code=status.HTTP_403_FORBIDDEN,
                         content={"detail": "CSRF token is missing or invalid."},
@@ -146,7 +149,10 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
                 if origin:
                     allowed = get_allowed_origins()
                     host = request.headers.get("Host", "")
-                    matches_allowed = origin in allowed or any(origin.endswith(a.replace("http://", "").replace("https://", "")) for a in allowed)
+                    matches_allowed = origin in allowed or any(
+                        origin.endswith(a.replace("http://", "").replace("https://", ""))
+                        for a in allowed
+                    )
                     matches_host = host and (origin in (f"http://{host}", f"https://{host}"))
                     if not (matches_allowed or matches_host):
                         return JSONResponse(
@@ -282,7 +288,9 @@ def _check_auth_and_ownership(
             if not is_owner and not is_member and not admin_bypass:
                 return JSONResponse(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    content={"detail": "Access denied: you do not have permission to access this business workspace."},
+                    content={
+                        "detail": "Access denied: you do not have permission to access this business workspace."
+                    },
                 )
 
             if policy.require_ownership and not is_owner and not admin_bypass:
@@ -329,11 +337,13 @@ class DenyByDefaultMiddleware(BaseHTTPMiddleware):
         if path.startswith(("/internal", "/undeclared", "/private", "/secret")):
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
-                content={"detail": "Access forbidden: route has no registered authorization policy (deny-by-default)."},
+                content={
+                    "detail": "Access forbidden: route has no registered authorization policy (deny-by-default)."
+                },
             )
 
         # 4. Check route existence against FastAPI route table
-        match_type, matched_route = _match_route(request.app.routes, request.scope)
+        match_type, matched_route = _match_route(request.app.routes, dict(request.scope))
 
         # If trailing slash causes NONE, check if canonical path matches to allow framework redirect
         if match_type == Match.NONE and path.endswith("/") and len(path) > 1:
@@ -375,11 +385,14 @@ class DenyByDefaultMiddleware(BaseHTTPMiddleware):
             # Route exists in FastAPI table but has no registered authorization policy -> Reject
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
-                content={"detail": "Access forbidden: route has no registered authorization policy (deny-by-default)."},
+                content={
+                    "detail": "Access forbidden: route has no registered authorization policy (deny-by-default)."
+                },
             )
 
         # 6. ENFORCE AUTHENTICATION, ROLES & TENANT OWNERSHIP PERMISSIONS IN MIDDLEWARE (Audit Item 1)
         if "*" not in policy.allowed_roles:
+            token: str | None = None
             auth_header = request.headers.get("Authorization")
             if auth_header and auth_header.startswith("Bearer "):
                 token = auth_header[7:].strip()
@@ -390,12 +403,22 @@ class DenyByDefaultMiddleware(BaseHTTPMiddleware):
             if not token:
                 return JSONResponse(
                     status_code=status.HTTP_401_UNAUTHORIZED,
-                    content={"detail": "Authentication required. Missing session cookie or Bearer header."},
+                    content={
+                        "detail": "Authentication required. Missing session cookie or Bearer header."
+                    },
                 )
 
             cached_token = getattr(request.state, "_decoded_jwt_token", None)
-            cached_claims = getattr(request.state, "_decoded_jwt_claims", None) if cached_token == token else None
-            cached_error = getattr(request.state, "_decoded_jwt_error", None) if cached_token == token else None
+            cached_claims = (
+                getattr(request.state, "_decoded_jwt_claims", None)
+                if cached_token == token
+                else None
+            )
+            cached_error = (
+                getattr(request.state, "_decoded_jwt_error", None)
+                if cached_token == token
+                else None
+            )
             auth_error = await run_in_threadpool(
                 _check_auth_and_ownership,
                 token,
@@ -455,7 +478,9 @@ def create_app() -> FastAPI:
             with get_session_factory()() as session:
                 session.execute(text("SELECT 1"))
         except Exception as exc:
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database is not ready.") from exc
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database is not ready."
+            ) from exc
         return {"status": "ready", "service": "arthlens-backend"}
 
     return app

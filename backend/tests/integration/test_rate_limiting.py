@@ -12,14 +12,17 @@ Verifies:
 - Concurrency-safe backend limiter behavior preventing race condition bypasses.
 """
 
-from concurrent.futures import ThreadPoolExecutor
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.arthlens.api.app import create_app
 from backend.arthlens.infra.config import get_auth_cookie_name
-from backend.arthlens.security.rate_limit import RateLimiter, PostgresRateLimiter, InMemoryRateLimiter
+from backend.arthlens.security.rate_limit import (
+    PostgresRateLimiter,
+)
 from backend.arthlens.security.roles import Role
 from backend.arthlens.security.tokens import create_access_token
 
@@ -34,13 +37,15 @@ def _cookie(user_id: str, email: str, role: Role = Role.ENTREPRENEUR) -> dict:
     from backend.arthlens.infra.repositories import PostgresUserRepository
 
     repo = PostgresUserRepository()
-    repo.save({
-        "id": user_id,
-        "email": email,
-        "password_hash": "dummy_hash_for_rate_test",
-        "roles": [role.value],
-        "quota_counters": {"runs_today": 0, "cost_today": 0.0},
-    })
+    repo.save(
+        {
+            "id": user_id,
+            "email": email,
+            "password_hash": "dummy_hash_for_rate_test",
+            "roles": [role.value],
+            "quota_counters": {"runs_today": 0, "cost_today": 0.0},
+        }
+    )
     cookie_name = get_auth_cookie_name()
     token, _ = create_access_token(user_id=user_id, email=email, roles=[role.value])
     return {cookie_name: token}
@@ -80,21 +85,28 @@ class TestRateLimitingAndQuotas:
     def test_daily_run_quota_enforcement(self, test_client, monkeypatch):
         """User quota reservation enforces daily limits."""
         from backend.arthlens.infra.repositories import PostgresUserRepository
+
         user_repo = PostgresUserRepository()
         user_id = str(uuid.uuid4())
-        user_repo.save({
-            "id": user_id,
-            "email": f"quota_{user_id[:8]}@arthlens.org",
-            "password_hash": "hash",
-            "roles": [Role.ENTREPRENEUR.value],
-            "quota_counters": {"runs_today": 0, "cost_today": 0.0},
-        })
+        user_repo.save(
+            {
+                "id": user_id,
+                "email": f"quota_{user_id[:8]}@arthlens.org",
+                "password_hash": "hash",
+                "roles": [Role.ENTREPRENEUR.value],
+                "quota_counters": {"runs_today": 0, "cost_today": 0.0},
+            }
+        )
         # Simulate 5 runs reserved
         for _ in range(5):
-            allowed, counters, _ = user_repo.check_and_reserve_quota(user_id, runs=1, cost=0.5, max_runs=5, max_cost=5.0)
+            allowed, counters, _ = user_repo.check_and_reserve_quota(
+                user_id, runs=1, cost=0.5, max_runs=5, max_cost=5.0
+            )
             assert allowed is True
         # 6th attempt exceeds quota
-        allowed, counters, reason = user_repo.check_and_reserve_quota(user_id, runs=1, cost=0.5, max_runs=5, max_cost=5.0)
+        allowed, counters, reason = user_repo.check_and_reserve_quota(
+            user_id, runs=1, cost=0.5, max_runs=5, max_cost=5.0
+        )
         assert allowed is False
         assert "exceeded" in reason.lower()
 
@@ -106,7 +118,9 @@ class TestRateLimitingAndQuotas:
         window = 60
 
         def attempt():
-            allowed, remaining, _ = limiter.check_rate_limit(key=test_key, limit=limit, window_seconds=window)
+            allowed, remaining, _ = limiter.check_rate_limit(
+                key=test_key, limit=limit, window_seconds=window
+            )
             return allowed
 
         with ThreadPoolExecutor(max_workers=8) as executor:

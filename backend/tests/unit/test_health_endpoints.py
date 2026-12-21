@@ -5,8 +5,9 @@ Authoritative Specification: ArthLens Build Handbook Section 14.5.
 """
 
 import pytest
-from backend.arthlens.api.app import create_app
 from fastapi.testclient import TestClient
+
+from backend.arthlens.api.app import create_app
 
 
 @pytest.fixture

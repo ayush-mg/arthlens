@@ -8,9 +8,9 @@ Roles:
 - ADMIN: demo.admin@arthlens.local
 """
 
+import argparse
 import os
 import sys
-import argparse
 from pathlib import Path
 
 # Ensure repository root is on sys.path
@@ -73,7 +73,9 @@ def seed_demo_accounts(force_demo_seed: bool = False) -> int:
         os.environ.get("ENVIRONMENT", "").strip().lower(),
     }
     if "production" in environments and not force_demo_seed:
-        raise SystemExit("Refusing to seed demo accounts in production. Pass --force-demo-seed to override explicitly.")
+        raise SystemExit(
+            "Refusing to seed demo accounts in production. Pass --force-demo-seed to override explicitly."
+        )
 
     repo = PostgresUserRepository()
     audit = get_audit_service()
@@ -89,18 +91,20 @@ def seed_demo_accounts(force_demo_seed: bool = False) -> int:
             continue
 
         pwd_hash = hash_password(password)
-        user_id = repo.save({
-            "email": email,
-            "password_hash": pwd_hash,
-            "roles": [account["role"]],
-            "quota_counters": {
-                "full_name": account["name"],
-                "is_active": True,
-                "is_demo": True,
-                "runs_today": 0,
-                "cost_today": 0.0,
-            },
-        })
+        user_id = repo.save(
+            {
+                "email": email,
+                "password_hash": pwd_hash,
+                "roles": [account["role"]],
+                "quota_counters": {
+                    "full_name": account["name"],
+                    "is_active": True,
+                    "is_demo": True,
+                    "runs_today": 0,
+                    "cost_today": 0.0,
+                },
+            }
+        )
         audit.record_event(
             actor=user_id,
             action="AUTH_SEED_DEMO_ACCOUNT",
@@ -116,7 +120,10 @@ def seed_demo_accounts(force_demo_seed: bool = False) -> int:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Seed local ArthLens demo accounts.")
-    parser.add_argument("--force-demo-seed", action="store_true", help="Explicitly allow demo account seeding in production.")
+    parser.add_argument(
+        "--force-demo-seed",
+        action="store_true",
+        help="Explicitly allow demo account seeding in production.",
+    )
     args = parser.parse_args()
     raise SystemExit(seed_demo_accounts(force_demo_seed=args.force_demo_seed))
-

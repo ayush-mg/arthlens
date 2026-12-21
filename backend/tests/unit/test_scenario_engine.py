@@ -2,7 +2,6 @@ import pytest
 
 from backend.arthlens.finance.scenarios import run_monte_carlo, run_scenario, validate_assumptions
 
-
 BASE = {
     "horizon_months": 12,
     "initial_quantity": 1000,
@@ -33,7 +32,15 @@ def test_monte_carlo_is_seeded_and_replayable(distribution):
     first = run_monte_carlo(BASE, {"monthly_volume_growth_rate": distribution}, 50, 9321)
     replay = run_monte_carlo(BASE, {"monthly_volume_growth_rate": distribution}, 50, 9321)
     assert first == replay
-    assert set(first["metrics"]["ending_cash"]) == {"mean", "std_dev", "p10", "p25", "p50", "p75", "p90"}
+    assert set(first["metrics"]["ending_cash"]) == {
+        "mean",
+        "std_dev",
+        "p10",
+        "p25",
+        "p50",
+        "p75",
+        "p90",
+    }
     assert 0 <= first["probability_of_loss"] <= 1
     assert 0 <= first["probability_of_cash_shortfall"] <= 1
 
@@ -41,9 +48,17 @@ def test_monte_carlo_is_seeded_and_replayable(distribution):
 def test_scenario_cases_and_sensitivity_use_explicit_inputs():
     result = run_scenario(BASE)
     assert len(result["cases"]["base"]["months"]) == 12
-    assert result["cases"]["optimistic"]["summary"]["total_net_profit"] > result["cases"]["pessimistic"]["summary"]["total_net_profit"]
+    assert (
+        result["cases"]["optimistic"]["summary"]["total_net_profit"]
+        > result["cases"]["pessimistic"]["summary"]["total_net_profit"]
+    )
     assert result["sensitivity_tornado"]
-    assert {row["change_pct"] for row in result["sensitivity_tornado"][0]["variations"]} == {-20.0, -10.0, 10.0, 20.0}
+    assert {row["change_pct"] for row in result["sensitivity_tornado"][0]["variations"]} == {
+        -20.0,
+        -10.0,
+        10.0,
+        20.0,
+    }
 
 
 def test_assumptions_reject_missing_or_invalid_horizon():

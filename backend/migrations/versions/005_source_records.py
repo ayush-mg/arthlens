@@ -17,12 +17,12 @@ Creates table source_records to durably persist normalized records, preserving:
 - provenance and licence metadata
 - unique constraint (source_version_id, record_id) for snapshot idempotency
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 # revision identifiers, used by Alembic.
 revision: str = "005_source_records"
@@ -35,8 +35,15 @@ def upgrade() -> None:
     op.create_table(
         "source_records",
         sa.Column("id", sa.Text(), primary_key=True),
-        sa.Column("source_id", sa.Text(), sa.ForeignKey("sources.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("source_version_id", sa.Text(), sa.ForeignKey("source_versions.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "source_id", sa.Text(), sa.ForeignKey("sources.id", ondelete="CASCADE"), nullable=False
+        ),
+        sa.Column(
+            "source_version_id",
+            sa.Text(),
+            sa.ForeignKey("source_versions.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("record_id", sa.Text(), nullable=False),
         sa.Column("original_fields", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("normalized_fields", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
@@ -49,8 +56,15 @@ def upgrade() -> None:
         sa.Column("temporal_support", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
         sa.Column("license_name", sa.Text(), nullable=True),
         sa.Column("attribution", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
-        sa.UniqueConstraint("source_version_id", "record_id", name="uq_source_records_version_record"),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.text("now()"),
+        ),
+        sa.UniqueConstraint(
+            "source_version_id", "record_id", name="uq_source_records_version_record"
+        ),
     )
     op.create_index("ix_source_records_source_id", "source_records", ["source_id"])
     op.create_index("ix_source_records_source_version_id", "source_records", ["source_version_id"])
@@ -64,4 +78,3 @@ def downgrade() -> None:
     op.drop_index("ix_source_records_source_version_id", table_name="source_records")
     op.drop_index("ix_source_records_source_id", table_name="source_records")
     op.drop_table("source_records")
-

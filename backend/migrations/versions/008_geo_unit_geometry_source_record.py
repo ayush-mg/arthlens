@@ -10,11 +10,11 @@ Phase: Phase 2 (P2-2 Administrative Boundaries & Exact Provenance Linkage).
 Links boundary geometries in geo_units directly and foreign-keyed to the exact
 source_records.id from which they were ingested.
 """
+
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic. Length <= 32 chars.
 revision: str = "008_geo_unit_geom_source"
@@ -70,4 +70,3 @@ def downgrade() -> None:
     op.drop_index("ix_geo_units_geometry_source_record_id", table_name="geo_units")
     op.drop_constraint("fk_geo_units_geometry_source_record_id", "geo_units", type_="foreignkey")
     op.drop_column("geo_units", "geometry_source_record_id")
-

@@ -13,6 +13,7 @@ os.environ.setdefault("RATE_LIMIT_PER_MINUTE_IP", "10000")
 os.environ.setdefault("RATE_LIMIT_PER_MINUTE_USER", "10000")
 
 import pytest
+
 from backend.arthlens.infra.database import (
     assert_safe_test_database,
     get_engine,

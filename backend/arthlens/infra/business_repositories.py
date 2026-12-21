@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """
 PostgreSQL Repository Implementations for Business Operating System.
 
@@ -7,6 +5,7 @@ Authoritative Specification: ArthLens Final Product Vision, Architecture & Imple
 Phase 1: Domain & Infrastructure (Multi-Tenant Repositories & Data Access).
 """
 
+from __future__ import annotations
 
 import uuid
 from dataclasses import replace
@@ -14,14 +13,10 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import delete, desc, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from backend.arthlens.domain.business import (
-    FinancialPeriod,
-    FinancialPeriodStatus,
-    JournalEntry,
-    JournalEntryLine,
     Business,
     BusinessMembership,
     BusinessRole,
@@ -30,6 +25,8 @@ from backend.arthlens.domain.business import (
     DecisionOutcome,
     ExpenseCategory,
     ExpenseRecord,
+    FinancialPeriod,
+    FinancialPeriodStatus,
     Goal,
     GoalStatus,
     GoalType,
@@ -37,6 +34,8 @@ from backend.arthlens.domain.business import (
     InventoryBalance,
     InventoryMovement,
     InvoiceStatus,
+    JournalEntry,
+    JournalEntryLine,
     Money,
     MovementType,
     PartyType,
@@ -62,21 +61,21 @@ from backend.arthlens.infra.models import (
     CustomerModel,
     DecisionEvaluationModel,
     ExpenseRecordModel,
+    FinancialPeriodModel,
     GoalModel,
     IncomeRecordModel,
     InventoryBalanceModel,
     InventoryCostReconciliationEventModel,
     InventoryCostReconciliationModel,
     InventoryMovementModel,
-    FinancialPeriodModel,
     JournalEntryLineModel,
     JournalEntryModel,
     PaymentModel,
     ProductModel,
-    PurchaseReturnItemModel,
-    PurchaseReturnModel,
     PurchaseItemModel,
     PurchaseModel,
+    PurchaseReturnItemModel,
+    PurchaseReturnModel,
     SalesInvoiceItemModel,
     SalesInvoiceModel,
     SupplierModel,
@@ -140,7 +139,9 @@ class PostgresBusinessRepository:
         with self.session_factory() as session:
             stmt = (
                 select(BusinessModel)
-                .join(BusinessMembershipModel, BusinessMembershipModel.business_id == BusinessModel.id)
+                .join(
+                    BusinessMembershipModel, BusinessMembershipModel.business_id == BusinessModel.id
+                )
                 .where(
                     BusinessMembershipModel.user_id == user_id,
                     BusinessMembershipModel.is_active == True,
@@ -167,7 +168,11 @@ class PostgresBusinessRepository:
 
     def add_member(self, membership: BusinessMembership) -> BusinessMembership:
         with self.session_factory() as session:
-            role = membership.role.value if isinstance(membership.role, BusinessRole) else str(membership.role)
+            role = (
+                membership.role.value
+                if isinstance(membership.role, BusinessRole)
+                else str(membership.role)
+            )
             stmt = select(BusinessMembershipModel).where(
                 BusinessMembershipModel.business_id == membership.business_id,
                 BusinessMembershipModel.user_id == membership.user_id,
@@ -195,7 +200,9 @@ class PostgresBusinessRepository:
                 is_active=model.is_active,
             )
 
-    def get_membership(self, business_id: uuid.UUID, user_id: uuid.UUID) -> Optional[BusinessMembership]:
+    def get_membership(
+        self, business_id: uuid.UUID, user_id: uuid.UUID
+    ) -> Optional[BusinessMembership]:
         with self.session_factory() as session:
             stmt = select(BusinessMembershipModel).where(
                 BusinessMembershipModel.business_id == business_id,
@@ -215,7 +222,9 @@ class PostgresBusinessRepository:
 
     def list_members(self, business_id: uuid.UUID) -> List[BusinessMembership]:
         with self.session_factory() as session:
-            stmt = select(BusinessMembershipModel).where(BusinessMembershipModel.business_id == business_id)
+            stmt = select(BusinessMembershipModel).where(
+                BusinessMembershipModel.business_id == business_id
+            )
             rows = session.execute(stmt).scalars().all()
             return [
                 BusinessMembership(
@@ -249,11 +258,15 @@ class PostgresBusinessRepository:
         role: BusinessRole,
     ) -> Optional[BusinessMembership]:
         with self.session_factory() as session:
-            stmt = select(BusinessMembershipModel).where(
-                BusinessMembershipModel.business_id == business_id,
-                BusinessMembershipModel.user_id == user_id,
-                BusinessMembershipModel.is_active == True,
-            ).with_for_update()
+            stmt = (
+                select(BusinessMembershipModel)
+                .where(
+                    BusinessMembershipModel.business_id == business_id,
+                    BusinessMembershipModel.user_id == user_id,
+                    BusinessMembershipModel.is_active == True,
+                )
+                .with_for_update()
+            )
             model = session.execute(stmt).scalars().first()
             if model is None:
                 return None
@@ -315,9 +328,7 @@ class PostgresBusinessRepository:
                 )
             )
             session.execute(
-                delete(PurchaseReturnModel).where(
-                    PurchaseReturnModel.business_id == business_id
-                )
+                delete(PurchaseReturnModel).where(PurchaseReturnModel.business_id == business_id)
             )
             m = session.get(BusinessModel, business_id)
             if m:
@@ -379,7 +390,9 @@ class PostgresCustomerRepository:
         with self.session_factory() as s:
             return self.get_by_id(customer_id, session=s, for_update=for_update)
 
-    def list_by_business(self, business_id: uuid.UUID, include_archived: bool = False) -> List[Customer]:
+    def list_by_business(
+        self, business_id: uuid.UUID, include_archived: bool = False
+    ) -> List[Customer]:
         with self.session_factory() as session:
             stmt = select(CustomerModel).where(CustomerModel.business_id == business_id)
             if not include_archived:
@@ -403,7 +416,9 @@ class PostgresCustomerRepository:
                 for m in rows
             ]
 
-    def update_balance(self, customer_id: uuid.UUID, new_balance: Money, session: Optional[Session] = None) -> None:
+    def update_balance(
+        self, customer_id: uuid.UUID, new_balance: Money, session: Optional[Session] = None
+    ) -> None:
         if session is not None:
             model = session.get(CustomerModel, customer_id)
             if model:
@@ -468,7 +483,9 @@ class PostgresSupplierRepository:
     ) -> Optional[Supplier]:
         def _op(s: Session) -> Optional[Supplier]:
             if for_update:
-                stmt = select(SupplierModel).where(SupplierModel.id == supplier_id).with_for_update()
+                stmt = (
+                    select(SupplierModel).where(SupplierModel.id == supplier_id).with_for_update()
+                )
                 model = s.execute(stmt).scalar_one_or_none()
             else:
                 model = s.get(SupplierModel, supplier_id)
@@ -493,7 +510,9 @@ class PostgresSupplierRepository:
         with self.session_factory() as s:
             return _op(s)
 
-    def list_by_business(self, business_id: uuid.UUID, include_archived: bool = False) -> List[Supplier]:
+    def list_by_business(
+        self, business_id: uuid.UUID, include_archived: bool = False
+    ) -> List[Supplier]:
         with self.session_factory() as session:
             stmt = select(SupplierModel).where(SupplierModel.business_id == business_id)
             if not include_archived:
@@ -517,7 +536,9 @@ class PostgresSupplierRepository:
                 for m in rows
             ]
 
-    def update_balance(self, supplier_id: uuid.UUID, new_balance: Money, session: Optional[Session] = None) -> None:
+    def update_balance(
+        self, supplier_id: uuid.UUID, new_balance: Money, session: Optional[Session] = None
+    ) -> None:
         if session is not None:
             model = session.get(SupplierModel, supplier_id)
             if model:
@@ -675,7 +696,9 @@ class PostgresInventoryRepository:
         with self.session_factory() as s:
             return self.get_balance(business_id, product_id, session=s, for_update=for_update)
 
-    def save_balance(self, balance: InventoryBalance, session: Optional[Session] = None) -> InventoryBalance:
+    def save_balance(
+        self, balance: InventoryBalance, session: Optional[Session] = None
+    ) -> InventoryBalance:
         if session is not None:
             model = session.get(InventoryBalanceModel, balance.id)
             if not model:
@@ -701,12 +724,15 @@ class PostgresInventoryRepository:
             s.commit()
             return res
 
-    def record_movement(self, movement: InventoryMovement, session: Optional[Session] = None) -> InventoryMovement:
+    def record_movement(
+        self, movement: InventoryMovement, session: Optional[Session] = None
+    ) -> InventoryMovement:
         if session is not None:
             reconciliation_status = movement.cost_reconciliation_status
             if movement.cost_basis is None or (
                 movement.cost_basis == Money.zero()
-                and movement.movement_type in (
+                and movement.movement_type
+                in (
                     MovementType.SALE,
                     MovementType.RETURN,
                     MovementType.OPENING,
@@ -718,7 +744,9 @@ class PostgresInventoryRepository:
                 id=movement.id,
                 business_id=movement.business_id,
                 product_id=movement.product_id,
-                movement_type=movement.movement_type.value if isinstance(movement.movement_type, MovementType) else str(movement.movement_type),
+                movement_type=movement.movement_type.value
+                if isinstance(movement.movement_type, MovementType)
+                else str(movement.movement_type),
                 quantity=movement.quantity,
                 unit_price=movement.unit_price.amount,
                 cost_basis=movement.cost_basis.amount if movement.cost_basis else None,
@@ -742,7 +770,9 @@ class PostgresInventoryRepository:
 
     def list_balances(self, business_id: uuid.UUID) -> List[InventoryBalance]:
         with self.session_factory() as session:
-            stmt = select(InventoryBalanceModel).where(InventoryBalanceModel.business_id == business_id)
+            stmt = select(InventoryBalanceModel).where(
+                InventoryBalanceModel.business_id == business_id
+            )
             rows = session.execute(stmt).scalars().all()
             return [
                 InventoryBalance(
@@ -764,7 +794,9 @@ class PostgresInventoryRepository:
         session: Optional[Session] = None,
     ) -> List[InventoryMovement]:
         def _list(session: Session) -> List[InventoryMovement]:
-            stmt = select(InventoryMovementModel).where(InventoryMovementModel.business_id == business_id)
+            stmt = select(InventoryMovementModel).where(
+                InventoryMovementModel.business_id == business_id
+            )
             if product_id:
                 stmt = stmt.where(InventoryMovementModel.product_id == product_id)
             stmt = stmt.order_by(InventoryMovementModel.created_at.desc())
@@ -817,7 +849,9 @@ class PostgresSalesInvoiceRepository:
                 discount_amount=invoice.discount_amount.amount,
                 total_amount=invoice.total_amount.amount,
                 paid_amount=invoice.paid_amount.amount,
-                status=invoice.status.value if isinstance(invoice.status, InvoiceStatus) else str(invoice.status),
+                status=invoice.status.value
+                if isinstance(invoice.status, InvoiceStatus)
+                else str(invoice.status),
                 notes=invoice.notes,
                 created_at=invoice.created_at,
             )
@@ -856,7 +890,9 @@ class PostgresSalesInvoiceRepository:
             inv = session.execute(stmt).scalars().first()
             if not inv:
                 return None
-            item_stmt = select(SalesInvoiceItemModel).where(SalesInvoiceItemModel.invoice_id == invoice_id)
+            item_stmt = select(SalesInvoiceItemModel).where(
+                SalesInvoiceItemModel.invoice_id == invoice_id
+            )
             items = session.execute(item_stmt).scalars().all()
             return SalesInvoice(
                 id=inv.id,
@@ -891,7 +927,9 @@ class PostgresSalesInvoiceRepository:
         with self.session_factory() as s:
             return self.get_by_id(invoice_id, session=s, for_update=for_update)
 
-    def list_by_business(self, business_id: uuid.UUID, customer_id: Optional[uuid.UUID] = None) -> List[SalesInvoice]:
+    def list_by_business(
+        self, business_id: uuid.UUID, customer_id: Optional[uuid.UUID] = None
+    ) -> List[SalesInvoice]:
         with self.session_factory() as session:
             stmt = select(SalesInvoiceModel).where(SalesInvoiceModel.business_id == business_id)
             if customer_id:
@@ -901,7 +939,9 @@ class PostgresSalesInvoiceRepository:
             if not rows:
                 return []
             inv_ids = [m.id for m in rows]
-            item_stmt = select(SalesInvoiceItemModel).where(SalesInvoiceItemModel.invoice_id.in_(inv_ids))
+            item_stmt = select(SalesInvoiceItemModel).where(
+                SalesInvoiceItemModel.invoice_id.in_(inv_ids)
+            )
             all_items = session.execute(item_stmt).scalars().all()
             items_by_inv = {}
             for it in all_items:
@@ -939,7 +979,13 @@ class PostgresSalesInvoiceRepository:
                 for m in rows
             ]
 
-    def update_payment(self, invoice_id: uuid.UUID, paid_amount: Money, status: InvoiceStatus, session: Optional[Session] = None) -> None:
+    def update_payment(
+        self,
+        invoice_id: uuid.UUID,
+        paid_amount: Money,
+        status: InvoiceStatus,
+        session: Optional[Session] = None,
+    ) -> None:
         if session is not None:
             inv = session.get(SalesInvoiceModel, invoice_id)
             if inv:
@@ -951,7 +997,9 @@ class PostgresSalesInvoiceRepository:
             self.update_payment(invoice_id, paid_amount, status, session=s)
             s.commit()
 
-    def update_status(self, invoice_id: uuid.UUID, status: InvoiceStatus, session: Optional[Session] = None) -> None:
+    def update_status(
+        self, invoice_id: uuid.UUID, status: InvoiceStatus, session: Optional[Session] = None
+    ) -> None:
         if session is not None:
             inv = session.get(SalesInvoiceModel, invoice_id)
             if inv:
@@ -964,8 +1012,12 @@ class PostgresSalesInvoiceRepository:
 
     def delete(self, invoice_id: uuid.UUID, session: Optional[Session] = None) -> bool:
         if session is not None:
-            session.execute(delete(SalesInvoiceItemModel).where(SalesInvoiceItemModel.invoice_id == invoice_id))
-            result = session.execute(delete(SalesInvoiceModel).where(SalesInvoiceModel.id == invoice_id))
+            session.execute(
+                delete(SalesInvoiceItemModel).where(SalesInvoiceItemModel.invoice_id == invoice_id)
+            )
+            result = session.execute(
+                delete(SalesInvoiceModel).where(SalesInvoiceModel.id == invoice_id)
+            )
             session.flush()
             return result.rowcount > 0
         with self.session_factory() as s:
@@ -993,7 +1045,9 @@ class PostgresPurchaseRepository:
                 total_amount=purchase.total_amount.amount,
                 paid_amount=purchase.paid_amount.amount,
                 return_credit_amount=purchase.return_credit_amount.amount,
-                status=purchase.status.value if isinstance(purchase.status, PurchaseStatus) else str(purchase.status),
+                status=purchase.status.value
+                if isinstance(purchase.status, PurchaseStatus)
+                else str(purchase.status),
                 created_at=purchase.created_at,
             )
             session.add(model)
@@ -1030,7 +1084,9 @@ class PostgresPurchaseRepository:
             p = session.execute(stmt).scalars().first()
             if not p:
                 return None
-            item_stmt = select(PurchaseItemModel).where(PurchaseItemModel.purchase_id == purchase_id)
+            item_stmt = select(PurchaseItemModel).where(
+                PurchaseItemModel.purchase_id == purchase_id
+            )
             if for_update:
                 item_stmt = item_stmt.with_for_update()
             items = session.execute(item_stmt).scalars().all()
@@ -1039,11 +1095,16 @@ class PostgresPurchaseRepository:
                     PurchaseReturnItemModel.purchase_item_id,
                     func.sum(PurchaseReturnItemModel.quantity),
                 )
-                .join(PurchaseReturnModel, PurchaseReturnModel.id == PurchaseReturnItemModel.purchase_return_id)
+                .join(
+                    PurchaseReturnModel,
+                    PurchaseReturnModel.id == PurchaseReturnItemModel.purchase_return_id,
+                )
                 .where(PurchaseReturnModel.purchase_id == purchase_id)
                 .group_by(PurchaseReturnItemModel.purchase_item_id)
             ).all()
-            returned_quantities = {item_id: Decimal(str(quantity)) for item_id, quantity in returned_rows}
+            returned_quantities = {
+                item_id: Decimal(str(quantity)) for item_id, quantity in returned_rows
+            }
             return Purchase(
                 id=p.id,
                 business_id=p.business_id,
@@ -1076,7 +1137,9 @@ class PostgresPurchaseRepository:
         with self.session_factory() as s:
             return self.get_by_id(purchase_id, session=s, for_update=for_update)
 
-    def list_by_business(self, business_id: uuid.UUID, supplier_id: Optional[uuid.UUID] = None) -> List[Purchase]:
+    def list_by_business(
+        self, business_id: uuid.UUID, supplier_id: Optional[uuid.UUID] = None
+    ) -> List[Purchase]:
         with self.session_factory() as session:
             stmt = select(PurchaseModel).where(PurchaseModel.business_id == business_id)
             if supplier_id:
@@ -1093,11 +1156,16 @@ class PostgresPurchaseRepository:
                     PurchaseReturnItemModel.purchase_item_id,
                     func.sum(PurchaseReturnItemModel.quantity),
                 )
-                .join(PurchaseReturnModel, PurchaseReturnModel.id == PurchaseReturnItemModel.purchase_return_id)
+                .join(
+                    PurchaseReturnModel,
+                    PurchaseReturnModel.id == PurchaseReturnItemModel.purchase_return_id,
+                )
                 .where(PurchaseReturnModel.purchase_id.in_(pur_ids))
                 .group_by(PurchaseReturnItemModel.purchase_item_id)
             ).all()
-            returned_quantities = {item_id: Decimal(str(quantity)) for item_id, quantity in returned_rows}
+            returned_quantities = {
+                item_id: Decimal(str(quantity)) for item_id, quantity in returned_rows
+            }
             items_by_pur = {}
             for it in all_items:
                 items_by_pur.setdefault(it.purchase_id, []).append(
@@ -1133,7 +1201,13 @@ class PostgresPurchaseRepository:
                 for m in rows
             ]
 
-    def update_payment(self, purchase_id: uuid.UUID, paid_amount: Money, status: PurchaseStatus, session: Optional[Session] = None) -> None:
+    def update_payment(
+        self,
+        purchase_id: uuid.UUID,
+        paid_amount: Money,
+        status: PurchaseStatus,
+        session: Optional[Session] = None,
+    ) -> None:
         if session is not None:
             p = session.get(PurchaseModel, purchase_id)
             if p:
@@ -1170,7 +1244,9 @@ class PostgresPurchaseRepository:
 
     def delete(self, purchase_id: uuid.UUID, session: Optional[Session] = None) -> bool:
         if session is not None:
-            session.execute(delete(PurchaseItemModel).where(PurchaseItemModel.purchase_id == purchase_id))
+            session.execute(
+                delete(PurchaseItemModel).where(PurchaseItemModel.purchase_id == purchase_id)
+            )
             result = session.execute(delete(PurchaseModel).where(PurchaseModel.id == purchase_id))
             session.flush()
             return result.rowcount > 0
@@ -1186,7 +1262,9 @@ class PostgresPurchaseReturnRepository:
         self.session_factory = session_factory or get_session_factory()
 
     @staticmethod
-    def _to_domain(header: PurchaseReturnModel, items: List[PurchaseReturnItemModel]) -> PurchaseReturn:
+    def _to_domain(
+        header: PurchaseReturnModel, items: List[PurchaseReturnItemModel]
+    ) -> PurchaseReturn:
         return PurchaseReturn(
             id=header.id,
             business_id=header.business_id,
@@ -1217,7 +1295,9 @@ class PostgresPurchaseReturnRepository:
             created_at=header.created_at,
         )
 
-    def create(self, purchase_return: PurchaseReturn, session: Optional[Session] = None) -> PurchaseReturn:
+    def create(
+        self, purchase_return: PurchaseReturn, session: Optional[Session] = None
+    ) -> PurchaseReturn:
         if session is None:
             with self.session_factory() as db_session:
                 with db_session.begin():
@@ -1230,7 +1310,9 @@ class PostgresPurchaseReturnRepository:
             supplier_id=purchase_return.supplier_id,
             return_date=purchase_return.return_date,
             reason=purchase_return.reason,
-            refund_method=purchase_return.refund_method.value if purchase_return.refund_method else None,
+            refund_method=purchase_return.refund_method.value
+            if purchase_return.refund_method
+            else None,
             subtotal=purchase_return.subtotal.amount,
             tax_amount=purchase_return.tax_amount.amount,
             total_amount=purchase_return.total_amount.amount,
@@ -1241,17 +1323,19 @@ class PostgresPurchaseReturnRepository:
         session.add(header)
         session.flush()
         for item in purchase_return.items:
-            session.add(PurchaseReturnItemModel(
-                id=item.id,
-                purchase_return_id=purchase_return.id,
-                purchase_item_id=item.purchase_item_id,
-                product_id=item.product_id,
-                quantity=item.quantity,
-                original_unit_price=item.original_unit_price.amount,
-                pretax_amount=item.pretax_amount.amount,
-                tax_amount=item.tax_amount.amount,
-                inventory_cost_removed=item.inventory_cost_removed.amount,
-            ))
+            session.add(
+                PurchaseReturnItemModel(
+                    id=item.id,
+                    purchase_return_id=purchase_return.id,
+                    purchase_item_id=item.purchase_item_id,
+                    product_id=item.product_id,
+                    quantity=item.quantity,
+                    original_unit_price=item.original_unit_price.amount,
+                    pretax_amount=item.pretax_amount.amount,
+                    tax_amount=item.tax_amount.amount,
+                    inventory_cost_removed=item.inventory_cost_removed.amount,
+                )
+            )
         session.flush()
         return purchase_return
 
@@ -1269,11 +1353,15 @@ class PostgresPurchaseReturnRepository:
         ).scalar_one_or_none()
         if not header:
             return None
-        items = session.execute(
-            select(PurchaseReturnItemModel)
-            .where(PurchaseReturnItemModel.purchase_return_id == header.id)
-            .order_by(PurchaseReturnItemModel.id)
-        ).scalars().all()
+        items = (
+            session.execute(
+                select(PurchaseReturnItemModel)
+                .where(PurchaseReturnItemModel.purchase_return_id == header.id)
+                .order_by(PurchaseReturnItemModel.id)
+            )
+            .scalars()
+            .all()
+        )
         return self._to_domain(header, items)
 
     def list_by_purchase(
@@ -1283,22 +1371,34 @@ class PostgresPurchaseReturnRepository:
         session: Optional[Session] = None,
     ) -> List[PurchaseReturn]:
         def _list(db_session: Session) -> List[PurchaseReturn]:
-            headers = db_session.execute(
-                select(PurchaseReturnModel)
-                .where(
-                    PurchaseReturnModel.business_id == business_id,
-                    PurchaseReturnModel.purchase_id == purchase_id,
+            headers = (
+                db_session.execute(
+                    select(PurchaseReturnModel)
+                    .where(
+                        PurchaseReturnModel.business_id == business_id,
+                        PurchaseReturnModel.purchase_id == purchase_id,
+                    )
+                    .order_by(
+                        PurchaseReturnModel.return_date,
+                        PurchaseReturnModel.created_at,
+                        PurchaseReturnModel.id,
+                    )
                 )
-                .order_by(PurchaseReturnModel.return_date, PurchaseReturnModel.created_at, PurchaseReturnModel.id)
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             if not headers:
                 return []
             ids = [header.id for header in headers]
-            items = db_session.execute(
-                select(PurchaseReturnItemModel)
-                .where(PurchaseReturnItemModel.purchase_return_id.in_(ids))
-                .order_by(PurchaseReturnItemModel.id)
-            ).scalars().all()
+            items = (
+                db_session.execute(
+                    select(PurchaseReturnItemModel)
+                    .where(PurchaseReturnItemModel.purchase_return_id.in_(ids))
+                    .order_by(PurchaseReturnItemModel.id)
+                )
+                .scalars()
+                .all()
+            )
             by_return: Dict[uuid.UUID, List[PurchaseReturnItemModel]] = {}
             for item in items:
                 by_return.setdefault(item.purchase_return_id, []).append(item)
@@ -1321,12 +1421,18 @@ class PostgresPaymentRepository:
             model = PaymentModel(
                 id=payment.id,
                 business_id=payment.business_id,
-                party_type=payment.party_type.value if isinstance(payment.party_type, PartyType) else str(payment.party_type),
+                party_type=payment.party_type.value
+                if isinstance(payment.party_type, PartyType)
+                else str(payment.party_type),
                 party_id=payment.party_id,
                 reference_type=payment.reference_type,
                 reference_id=payment.reference_id,
-                payment_type=payment.payment_type.value if isinstance(payment.payment_type, PaymentType) else str(payment.payment_type),
-                payment_method=payment.payment_method.value if isinstance(payment.payment_method, PaymentMethod) else str(payment.payment_method),
+                payment_type=payment.payment_type.value
+                if isinstance(payment.payment_type, PaymentType)
+                else str(payment.payment_type),
+                payment_method=payment.payment_method.value
+                if isinstance(payment.payment_method, PaymentMethod)
+                else str(payment.payment_method),
                 amount=payment.amount.amount,
                 payment_date=payment.payment_date,
                 idempotency_key=payment.idempotency_key,
@@ -1341,7 +1447,9 @@ class PostgresPaymentRepository:
             s.commit()
             return res
 
-    def list_by_business(self, business_id: uuid.UUID, party_id: Optional[uuid.UUID] = None) -> List[Payment]:
+    def list_by_business(
+        self, business_id: uuid.UUID, party_id: Optional[uuid.UUID] = None
+    ) -> List[Payment]:
         with self.session_factory() as session:
             stmt = select(PaymentModel).where(PaymentModel.business_id == business_id)
             if party_id:
@@ -1406,7 +1514,9 @@ class PostgresIncomeExpenseRepository:
     def __init__(self, session_factory=None):
         self.session_factory = session_factory or get_session_factory()
 
-    def create_income(self, record: IncomeRecord, session: Optional[Session] = None) -> IncomeRecord:
+    def create_income(
+        self, record: IncomeRecord, session: Optional[Session] = None
+    ) -> IncomeRecord:
         def _op(s: Session) -> IncomeRecord:
             model = IncomeRecordModel(
                 id=record.id,
@@ -1415,7 +1525,9 @@ class PostgresIncomeExpenseRepository:
                 amount=record.amount.amount,
                 date=record.date,
                 description=record.description,
-                payment_method=record.payment_method.value if isinstance(record.payment_method, PaymentMethod) else str(record.payment_method),
+                payment_method=record.payment_method.value
+                if isinstance(record.payment_method, PaymentMethod)
+                else str(record.payment_method),
                 created_at=record.created_at,
             )
             s.add(model)
@@ -1428,7 +1540,12 @@ class PostgresIncomeExpenseRepository:
             with s.begin():
                 return _op(s)
 
-    def list_income(self, business_id: uuid.UUID, start_date: Optional[date] = None, end_date: Optional[date] = None) -> List[IncomeRecord]:
+    def list_income(
+        self,
+        business_id: uuid.UUID,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+    ) -> List[IncomeRecord]:
         with self.session_factory() as session:
             stmt = select(IncomeRecordModel).where(IncomeRecordModel.business_id == business_id)
             if start_date:
@@ -1451,16 +1568,22 @@ class PostgresIncomeExpenseRepository:
                 for m in rows
             ]
 
-    def create_expense(self, record: ExpenseRecord, session: Optional[Session] = None) -> ExpenseRecord:
+    def create_expense(
+        self, record: ExpenseRecord, session: Optional[Session] = None
+    ) -> ExpenseRecord:
         def _op(s: Session) -> ExpenseRecord:
             model = ExpenseRecordModel(
                 id=record.id,
                 business_id=record.business_id,
-                category=record.category.value if isinstance(record.category, ExpenseCategory) else str(record.category),
+                category=record.category.value
+                if isinstance(record.category, ExpenseCategory)
+                else str(record.category),
                 amount=record.amount.amount,
                 date=record.date,
                 description=record.description,
-                payment_method=record.payment_method.value if isinstance(record.payment_method, PaymentMethod) else str(record.payment_method),
+                payment_method=record.payment_method.value
+                if isinstance(record.payment_method, PaymentMethod)
+                else str(record.payment_method),
                 is_recurring=record.is_recurring,
                 created_at=record.created_at,
             )
@@ -1474,7 +1597,12 @@ class PostgresIncomeExpenseRepository:
             with s.begin():
                 return _op(s)
 
-    def list_expenses(self, business_id: uuid.UUID, start_date: Optional[date] = None, end_date: Optional[date] = None) -> List[ExpenseRecord]:
+    def list_expenses(
+        self,
+        business_id: uuid.UUID,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+    ) -> List[ExpenseRecord]:
         with self.session_factory() as session:
             stmt = select(ExpenseRecordModel).where(ExpenseRecordModel.business_id == business_id)
             if start_date:
@@ -1487,7 +1615,9 @@ class PostgresIncomeExpenseRepository:
                 ExpenseRecord(
                     id=m.id,
                     business_id=m.business_id,
-                    category=ExpenseCategory(m.category) if m.category in ExpenseCategory.__members__ else ExpenseCategory.OTHER,
+                    category=ExpenseCategory(m.category)
+                    if m.category in ExpenseCategory.__members__
+                    else ExpenseCategory.OTHER,
                     amount=Money(m.amount),
                     date=m.date,
                     description=m.description,
@@ -1510,13 +1640,17 @@ class PostgresGoalRepository:
             model = GoalModel(
                 id=goal.id,
                 business_id=goal.business_id,
-                goal_type=goal.goal_type.value if isinstance(goal.goal_type, GoalType) else str(goal.goal_type),
+                goal_type=goal.goal_type.value
+                if isinstance(goal.goal_type, GoalType)
+                else str(goal.goal_type),
                 title=goal.title,
                 target_value=goal.target_value,
                 current_value=goal.current_value,
                 start_date=goal.start_date,
                 target_date=goal.target_date,
-                status=goal.status.value if isinstance(goal.status, GoalStatus) else str(goal.status),
+                status=goal.status.value
+                if isinstance(goal.status, GoalStatus)
+                else str(goal.status),
                 plan_details=goal.plan_details,
                 created_at=goal.created_at,
             )
@@ -1526,7 +1660,11 @@ class PostgresGoalRepository:
 
     def list_by_business(self, business_id: uuid.UUID) -> List[Goal]:
         with self.session_factory() as session:
-            stmt = select(GoalModel).where(GoalModel.business_id == business_id).order_by(GoalModel.created_at.desc())
+            stmt = (
+                select(GoalModel)
+                .where(GoalModel.business_id == business_id)
+                .order_by(GoalModel.created_at.desc())
+            )
             rows = session.execute(stmt).scalars().all()
             return [
                 Goal(
@@ -1547,24 +1685,38 @@ class PostgresGoalRepository:
 
     def get_by_id(self, business_id: uuid.UUID, goal_id: uuid.UUID) -> Optional[Goal]:
         with self.session_factory() as session:
-            model = session.scalar(select(GoalModel).where(
-                GoalModel.id == goal_id, GoalModel.business_id == business_id,
-            ))
+            model = session.scalar(
+                select(GoalModel).where(
+                    GoalModel.id == goal_id,
+                    GoalModel.business_id == business_id,
+                )
+            )
             if model is None:
                 return None
             return Goal(
-                id=model.id, business_id=model.business_id, goal_type=GoalType(model.goal_type),
-                title=model.title, target_value=Decimal(str(model.target_value)),
-                current_value=Decimal(str(model.current_value)), start_date=model.start_date,
-                target_date=model.target_date, status=GoalStatus(model.status),
-                plan_details=dict(model.plan_details or {}), created_at=model.created_at,
+                id=model.id,
+                business_id=model.business_id,
+                goal_type=GoalType(model.goal_type),
+                title=model.title,
+                target_value=Decimal(str(model.target_value)),
+                current_value=Decimal(str(model.current_value)),
+                start_date=model.start_date,
+                target_date=model.target_date,
+                status=GoalStatus(model.status),
+                plan_details=dict(model.plan_details or {}),
+                created_at=model.created_at,
             )
 
     def update(self, goal: Goal) -> Optional[Goal]:
         with self.session_factory() as session:
-            model = session.scalar(select(GoalModel).where(
-                GoalModel.id == goal.id, GoalModel.business_id == goal.business_id,
-            ).with_for_update())
+            model = session.scalar(
+                select(GoalModel)
+                .where(
+                    GoalModel.id == goal.id,
+                    GoalModel.business_id == goal.business_id,
+                )
+                .with_for_update()
+            )
             if model is None:
                 return None
             model.goal_type = goal.goal_type.value
@@ -1576,14 +1728,22 @@ class PostgresGoalRepository:
             model.plan_details = goal.plan_details
             session.commit()
             return Goal(
-                id=model.id, business_id=model.business_id, goal_type=GoalType(model.goal_type),
-                title=model.title, target_value=Decimal(str(model.target_value)),
-                current_value=Decimal(str(model.current_value)), start_date=model.start_date,
-                target_date=model.target_date, status=GoalStatus(model.status),
-                plan_details=dict(model.plan_details or {}), created_at=model.created_at,
+                id=model.id,
+                business_id=model.business_id,
+                goal_type=GoalType(model.goal_type),
+                title=model.title,
+                target_value=Decimal(str(model.target_value)),
+                current_value=Decimal(str(model.current_value)),
+                start_date=model.start_date,
+                target_date=model.target_date,
+                status=GoalStatus(model.status),
+                plan_details=dict(model.plan_details or {}),
+                created_at=model.created_at,
             )
 
-    def update_progress(self, goal_id: uuid.UUID, current_value: Decimal, status: GoalStatus) -> None:
+    def update_progress(
+        self, goal_id: uuid.UUID, current_value: Decimal, status: GoalStatus
+    ) -> None:
         with self.session_factory() as session:
             g = session.get(GoalModel, goal_id)
             if g:
@@ -1602,10 +1762,12 @@ class PostgresDecisionEvaluationRepository:
         with self.session_factory() as session:
             version_number = 1
             if evaluation.parent_decision_id is not None:
-                parent = session.scalar(select(DecisionEvaluationModel).where(
-                    DecisionEvaluationModel.id == evaluation.parent_decision_id,
-                    DecisionEvaluationModel.business_id == evaluation.business_id,
-                ))
+                parent = session.scalar(
+                    select(DecisionEvaluationModel).where(
+                        DecisionEvaluationModel.id == evaluation.parent_decision_id,
+                        DecisionEvaluationModel.business_id == evaluation.business_id,
+                    )
+                )
                 if parent is None:
                     raise ValueError("Parent decision was not found in this workspace.")
                 version_number = parent.version_number + 1
@@ -1621,7 +1783,9 @@ class PostgresDecisionEvaluationRepository:
                 constraints_evaluated=evaluation.constraints_evaluated,
                 calculations_performed=evaluation.calculations_performed,
                 alternatives_evaluated=evaluation.alternatives_evaluated,
-                outcome=evaluation.outcome.value if isinstance(evaluation.outcome, DecisionOutcome) else str(evaluation.outcome),
+                outcome=evaluation.outcome.value
+                if isinstance(evaluation.outcome, DecisionOutcome)
+                else str(evaluation.outcome),
                 explanation=evaluation.explanation,
                 causal_graph=evaluation.causal_graph,
                 evidence_items=evaluation.evidence_items,
@@ -1657,7 +1821,11 @@ class PostgresDecisionEvaluationRepository:
 
     def list_by_business(self, business_id: uuid.UUID) -> List[DecisionEvaluation]:
         with self.session_factory() as session:
-            stmt = select(DecisionEvaluationModel).where(DecisionEvaluationModel.business_id == business_id).order_by(DecisionEvaluationModel.created_at.desc())
+            stmt = (
+                select(DecisionEvaluationModel)
+                .where(DecisionEvaluationModel.business_id == business_id)
+                .order_by(DecisionEvaluationModel.created_at.desc())
+            )
             rows = session.execute(stmt).scalars().all()
             return [
                 DecisionEvaluation(
@@ -1681,28 +1849,38 @@ class PostgresDecisionEvaluationRepository:
                 for m in rows
             ]
 
-    def list_versions(self, business_id: uuid.UUID, decision_id: uuid.UUID) -> List[DecisionEvaluation]:
+    def list_versions(
+        self, business_id: uuid.UUID, decision_id: uuid.UUID
+    ) -> List[DecisionEvaluation]:
         with self.session_factory() as session:
-            decision = session.scalar(select(DecisionEvaluationModel).where(
-                DecisionEvaluationModel.id == decision_id,
-                DecisionEvaluationModel.business_id == business_id,
-            ))
+            decision = session.scalar(
+                select(DecisionEvaluationModel).where(
+                    DecisionEvaluationModel.id == decision_id,
+                    DecisionEvaluationModel.business_id == business_id,
+                )
+            )
             if decision is None:
                 return []
             root_id = decision.parent_decision_id or decision.id
             # Follow parent pointers to the root, while tenant-scoping every lookup.
             while decision.parent_decision_id is not None:
-                parent = session.scalar(select(DecisionEvaluationModel).where(
-                    DecisionEvaluationModel.id == decision.parent_decision_id,
-                    DecisionEvaluationModel.business_id == business_id,
-                ))
+                parent = session.scalar(
+                    select(DecisionEvaluationModel).where(
+                        DecisionEvaluationModel.id == decision.parent_decision_id,
+                        DecisionEvaluationModel.business_id == business_id,
+                    )
+                )
                 if parent is None:
                     break
                 decision = parent
                 root_id = decision.id
-            candidates = session.scalars(select(DecisionEvaluationModel).where(
-                DecisionEvaluationModel.business_id == business_id,
-            ).order_by(DecisionEvaluationModel.version_number.asc())).all()
+            candidates = session.scalars(
+                select(DecisionEvaluationModel)
+                .where(
+                    DecisionEvaluationModel.business_id == business_id,
+                )
+                .order_by(DecisionEvaluationModel.version_number.asc())
+            ).all()
             ids = {root_id}
             rows = []
             changed = True
@@ -1715,16 +1893,28 @@ class PostgresDecisionEvaluationRepository:
                             changed = True
                         if row not in rows:
                             rows.append(row)
-            return [DecisionEvaluation(
-                id=m.id, business_id=m.business_id, model_id=m.model_id, model_version=m.model_version,
-                objective=m.objective, inputs_snapshot=dict(m.inputs_snapshot or {}),
-                constraints_evaluated=list(m.constraints_evaluated or []),
-                calculations_performed=dict(m.calculations_performed or {}),
-                alternatives_evaluated=list(m.alternatives_evaluated or []), outcome=DecisionOutcome(m.outcome),
-                explanation=m.explanation, created_at=m.created_at, version_number=m.version_number,
-                parent_decision_id=m.parent_decision_id, causal_graph=dict(m.causal_graph or {}),
-                evidence_items=list(m.evidence_items or []),
-            ) for m in rows]
+            return [
+                DecisionEvaluation(
+                    id=m.id,
+                    business_id=m.business_id,
+                    model_id=m.model_id,
+                    model_version=m.model_version,
+                    objective=m.objective,
+                    inputs_snapshot=dict(m.inputs_snapshot or {}),
+                    constraints_evaluated=list(m.constraints_evaluated or []),
+                    calculations_performed=dict(m.calculations_performed or {}),
+                    alternatives_evaluated=list(m.alternatives_evaluated or []),
+                    outcome=DecisionOutcome(m.outcome),
+                    explanation=m.explanation,
+                    created_at=m.created_at,
+                    version_number=m.version_number,
+                    parent_decision_id=m.parent_decision_id,
+                    causal_graph=dict(m.causal_graph or {}),
+                    evidence_items=list(m.evidence_items or []),
+                )
+                for m in rows
+            ]
+
 
 class PostgresAgentSessionRepository:
     """Manages durable multi-turn agent sessions and conversation turns in PostgreSQL."""
@@ -1757,7 +1947,9 @@ class PostgresAgentSessionRepository:
                 or model.user_id is None
                 or str(model.user_id) != str(user_id)
             ):
-                raise PermissionError("Agent session does not belong to the authenticated user and business.")
+                raise PermissionError(
+                    "Agent session does not belong to the authenticated user and business."
+                )
             return model
         with self.session_factory() as s:
             res = self.get_or_create_session(session_id, business_id, user_id, session=s)
@@ -1896,9 +2088,11 @@ class PostgresAgentSessionRepository:
                 for m in rows
             ]
 
+
 # ==============================================================================
 # 11. General Ledger & Financial Periods Repositories
 # ==============================================================================
+
 
 class PostgresFinancialPeriodRepository:
     """Manages accounting periods and locks in PostgreSQL."""
@@ -1922,15 +2116,22 @@ class PostgresFinancialPeriodRepository:
             s.add(model)
             s.flush()
             return period
+
         if session is not None:
             return _op(session)
         with self.session_factory() as s:
             with s.begin():
                 return _op(s)
 
-    def list_by_business(self, business_id: uuid.UUID, session: Optional[Session] = None) -> List[FinancialPeriod]:
+    def list_by_business(
+        self, business_id: uuid.UUID, session: Optional[Session] = None
+    ) -> List[FinancialPeriod]:
         def _op(s: Session) -> List[FinancialPeriod]:
-            stmt = select(FinancialPeriodModel).where(FinancialPeriodModel.business_id == business_id).order_by(FinancialPeriodModel.start_date.desc())
+            stmt = (
+                select(FinancialPeriodModel)
+                .where(FinancialPeriodModel.business_id == business_id)
+                .order_by(FinancialPeriodModel.start_date.desc())
+            )
             models = s.execute(stmt).scalars().all()
             return [
                 FinancialPeriod(
@@ -1946,12 +2147,15 @@ class PostgresFinancialPeriodRepository:
                 )
                 for m in models
             ]
+
         if session is not None:
             return _op(session)
         with self.session_factory() as s:
             return _op(s)
 
-    def get_by_id(self, period_id: uuid.UUID, session: Optional[Session] = None) -> Optional[FinancialPeriod]:
+    def get_by_id(
+        self, period_id: uuid.UUID, session: Optional[Session] = None
+    ) -> Optional[FinancialPeriod]:
         def _op(s: Session) -> Optional[FinancialPeriod]:
             m = s.get(FinancialPeriodModel, period_id)
             if not m:
@@ -1967,6 +2171,7 @@ class PostgresFinancialPeriodRepository:
                 closed_by=m.closed_by,
                 created_at=m.created_at,
             )
+
         if session is not None:
             return _op(session)
         with self.session_factory() as s:
@@ -1990,6 +2195,7 @@ class PostgresFinancialPeriodRepository:
                     m.closed_at = None
                     m.closed_by = None
                 s.flush()
+
         if session is not None:
             _op(session)
             return
@@ -1997,7 +2203,9 @@ class PostgresFinancialPeriodRepository:
             with s.begin():
                 _op(s)
 
-    def is_date_locked(self, business_id: uuid.UUID, check_date: date, session: Optional[Session] = None) -> bool:
+    def is_date_locked(
+        self, business_id: uuid.UUID, check_date: date, session: Optional[Session] = None
+    ) -> bool:
         def _op(s: Session) -> bool:
             stmt = select(FinancialPeriodModel).where(
                 FinancialPeriodModel.business_id == business_id,
@@ -2006,13 +2214,17 @@ class PostgresFinancialPeriodRepository:
                 FinancialPeriodModel.end_date >= check_date,
             )
             return s.execute(stmt).scalars().first() is not None
+
         if session is not None:
             return _op(session)
         with self.session_factory() as s:
             return _op(s)
 
-    def is_date_open(self, business_id: uuid.UUID, check_date: date, session: Optional[Session] = None) -> bool:
+    def is_date_open(
+        self, business_id: uuid.UUID, check_date: date, session: Optional[Session] = None
+    ) -> bool:
         """Return false when a covering period is soft- or hard-closed."""
+
         def _op(s: Session) -> bool:
             stmt = select(FinancialPeriodModel).where(
                 FinancialPeriodModel.business_id == business_id,
@@ -2021,6 +2233,7 @@ class PostgresFinancialPeriodRepository:
                 FinancialPeriodModel.end_date >= check_date,
             )
             return s.execute(stmt).scalars().first() is None
+
         if session is not None:
             return _op(session)
         with self.session_factory() as s:
@@ -2033,15 +2246,17 @@ class PostgresJournalEntryRepository:
     def __init__(self, session_factory=None):
         self.session_factory = session_factory or get_session_factory()
 
-    def get_next_entry_number(self, business_id: uuid.UUID, session: Optional[Session] = None) -> str:
+    def get_next_entry_number(
+        self, business_id: uuid.UUID, session: Optional[Session] = None
+    ) -> str:
         def _op(s: Session) -> str:
             year = datetime.now(timezone.utc).year
-            stmt = (
-                select(func.count(JournalEntryModel.id))
-                .where(JournalEntryModel.business_id == business_id)
+            stmt = select(func.count(JournalEntryModel.id)).where(
+                JournalEntryModel.business_id == business_id
             )
             count = s.execute(stmt).scalar() or 0
             return f"JE-{year}-{count + 1:04d}"
+
         if session is not None:
             return _op(session)
         with self.session_factory() as s:
@@ -2093,22 +2308,25 @@ class PostgresJournalEntryRepository:
         session: Optional[Session] = None,
     ) -> List[JournalEntry]:
         def _op(s: Session) -> List[JournalEntry]:
-            stmt = (
-                select(JournalEntryModel)
-                .where(JournalEntryModel.business_id == business_id)
-            )
+            stmt = select(JournalEntryModel).where(JournalEntryModel.business_id == business_id)
             if start_date:
                 stmt = stmt.where(JournalEntryModel.entry_date >= start_date)
             if end_date:
                 stmt = stmt.where(JournalEntryModel.entry_date <= end_date)
-            stmt = stmt.order_by(JournalEntryModel.entry_date.desc(), JournalEntryModel.entry_number.desc())
+            stmt = stmt.order_by(
+                JournalEntryModel.entry_date.desc(), JournalEntryModel.entry_number.desc()
+            )
             entry_models = s.execute(stmt).scalars().all()
 
             results: List[JournalEntry] = []
             for em in entry_models:
-                lines_stmt = select(JournalEntryLineModel).where(JournalEntryLineModel.journal_entry_id == em.id)
+                lines_stmt = select(JournalEntryLineModel).where(
+                    JournalEntryLineModel.journal_entry_id == em.id
+                )
                 if account_code:
-                    lines_stmt = lines_stmt.where(JournalEntryLineModel.account_code == account_code)
+                    lines_stmt = lines_stmt.where(
+                        JournalEntryLineModel.account_code == account_code
+                    )
                 line_models = s.execute(lines_stmt).scalars().all()
                 if account_code and not line_models:
                     continue
@@ -2161,7 +2379,10 @@ class PostgresJournalEntryRepository:
                     func.sum(JournalEntryLineModel.debit).label("total_debit"),
                     func.sum(JournalEntryLineModel.credit).label("total_credit"),
                 )
-                .join(JournalEntryModel, JournalEntryLineModel.journal_entry_id == JournalEntryModel.id)
+                .join(
+                    JournalEntryModel,
+                    JournalEntryLineModel.journal_entry_id == JournalEntryModel.id,
+                )
                 .where(
                     JournalEntryModel.business_id == business_id,
                     JournalEntryModel.entry_date <= as_date,
@@ -2179,16 +2400,18 @@ class PostgresJournalEntryRepository:
                 c = Decimal(str(r.total_credit or 0))
                 grand_debit += d
                 grand_credit += c
-                accounts.append({
-                    "account_code": r.account_code,
-                    "account_name": r.account_name,
-                    "total_debit": float(d),
-                    "total_debit_exact": f"{d:.2f}",
-                    "total_credit": float(c),
-                    "total_credit_exact": f"{c:.2f}",
-                    "net_balance": float(d - c),
-                    "net_balance_exact": f"{d - c:.2f}",
-                })
+                accounts.append(
+                    {
+                        "account_code": r.account_code,
+                        "account_name": r.account_name,
+                        "total_debit": float(d),
+                        "total_debit_exact": f"{d:.2f}",
+                        "total_credit": float(c),
+                        "total_credit_exact": f"{c:.2f}",
+                        "net_balance": float(d - c),
+                        "net_balance_exact": f"{d - c:.2f}",
+                    }
+                )
 
             return {
                 "business_id": str(business_id),
