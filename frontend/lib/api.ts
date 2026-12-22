@@ -120,7 +120,13 @@ export async function apiFetch(
   const authenticated = options.authenticated !== false;
   const refreshOn401 = options.refreshOn401 !== false;
   const url = /^https?:\/\//i.test(path) ? path : `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
-  const requestOnce = (token: string | null): Promise<Response> => {
+  const method = (init.method || 'GET').toUpperCase();
+  const canRetryColdStart =
+    typeof window !== 'undefined' &&
+    process.env.NODE_ENV !== 'test' &&
+    (method === 'GET' || method === 'HEAD' || path.startsWith('/auth/'));
+
+  const requestOnce = async (token: string | null): Promise<Response> => {
     const headers = new Headers(init.headers);
     if (!headers.has('Content-Type') && !(typeof FormData !== 'undefined' && init.body instanceof FormData)) {
       headers.set('Content-Type', 'application/json');
@@ -128,15 +134,41 @@ export async function apiFetch(
     if (authenticated && token && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${token}`);
     }
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes((init.method || 'GET').toUpperCase())) {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       const csrf = getCsrfToken();
       if (csrf && !headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrf);
     }
-    return fetch(url, {
-      ...init,
-      headers: Object.fromEntries(headers.entries()),
-      credentials: 'include',
-    });
+    const maxAttempts = canRetryColdStart ? 3 : 1;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const res = await fetch(url, {
+          ...init,
+          headers: Object.fromEntries(headers.entries()),
+          credentials: 'include',
+        });
+        if (canRetryColdStart && [502, 503, 504].includes(res.status) && attempt < maxAttempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 2500 * (attempt + 1)));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        lastError = err;
+        if (canRetryColdStart && attempt < maxAttempts - 1) {
+          if (attempt === 0 && API_BASE_URL) {
+            fetch(`${API_BASE_URL}/health`, { mode: 'no-cors' }).catch(() => {});
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2500 * (attempt + 1)));
+          continue;
+        }
+      }
+    }
+    if (lastError instanceof TypeError) {
+      throw new NetworkError(
+        'Unable to reach the backend right now (the server may be waking up from sleep). Please wait a few seconds and try again.',
+      );
+    }
+    throw lastError;
   };
 
   const response = await requestOnce(authenticated ? getAuthToken() : null);
